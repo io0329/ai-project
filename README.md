@@ -16,7 +16,7 @@
 | 이름     | 역할                        |
 |----------|-----------------------------|
 | 양준석   | 모바일 앱 (Android) + ML Kit |
-| 안준석   | 백엔드 (Node.js, DB)        |
+| 안준석   | 백엔드 (NestJS + PostgresSQL)|
 | 채동원   | 관리자 웹 (React)           |
 | 이준우   | AI + ML Kit                 |
 | 김선호   | AI + ML Kit                 |
@@ -26,7 +26,7 @@
 ## ⚙️기술 스택
 - **모바일 앱:** Android (Kotlin)
 - **AI 분석:** ML Kit Pose Detection
-- **백엔드:** Node.js (Express)
+- **백엔드:**NestJS 
 - **프론트엔드:** React
 - **데이터베이스:** PostgreSQL
 - **추천 알고리즘:** Python (FastAPI)
