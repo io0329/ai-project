@@ -4,7 +4,16 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="03db1afa-0257-4506-a489-f30bbc97fb90" name="변경" comment="" />
+    <list default="true" id="03db1afa-0257-4506-a489-f30bbc97fb90" name="변경" comment="">
+      <change afterPath="$PROJECT_DIR$/ai/models/saved_models/.gitkeep" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ai/scripts/build_dataset.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ai/scripts/convert_to_tflite.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ai/scripts/evaluate_model.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ai/scripts/segment_data.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ai/scripts/train_model.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/models/.gitkeep" beforeDir="false" afterPath="$PROJECT_DIR$/ai/models/checkpoints/.gitkeep" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -24,19 +33,30 @@
   &quot;associatedIndex&quot;: 7
 }</component>
   <component name="ProjectId" id="33rvhUYe7y5Ley49UVH2OOky33I" />
+  <component name="ProjectLevelVcsManager">
+    <ConfirmationsSetting value="2" id="Add" />
+  </component>
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;last_opened_file_path&quot;: &quot;D:/GC/ato/ai-proejct&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;configurable.group.language&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "git-widget-placeholder": "main",
+    "last_opened_file_path": "D:/GC/ato/ai-proejct/ai/models/checkpoints",
+    "settings.editor.selected.configurable": "configurable.group.language"
   }
-}</component>
+}]]></component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\GC\ato\ai-proejct\ai\models\checkpoints" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="D:\GC\ato\ai-proejct\ai\models\saved_models" />
+    </key>
+  </component>
   <component name="RunManager">
     <configuration default="true" type="PythonConfigurationType" factoryName="Python">
       <option name="ENV_FILES" value="" />
