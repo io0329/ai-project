@@ -4,7 +4,7 @@ import shutil
 
 # --- 설정 ---
 # JSON 파일들이 뭉쳐있는 폴더 경로를 지정합니다.
-SOURCE_DIRECTORY = 'ai/data/raw/'
+SOURCE_DIRECTORY = 'ai/data/features/'
 
 
 # --- 설정 ---
