@@ -1,0 +1,28 @@
+{
+    "exercise": "스탠딩 사이드 크런치",
+    "type": "맨몸 운동",
+    "pose": "선 자세",
+    "conditions": [
+        {
+            "condition": "척추의 중립",
+            "value": true
+        },
+        {
+            "condition": "시선 정면 유지",
+            "value": false
+        },
+        {
+            "condition": "수축시 무릎과 팔꿈치가 충분히 가까움",
+            "value": true
+        },
+        {
+            "condition": "무릎이 몸통 측면에서 올라오는지 여부",
+            "value": false
+        },
+        {
+            "condition": "양 손이 머리 뒤에 위치",
+            "value": true
+        }
+    ],
+    "image_folder_path": "Day05_200925_F/5/C/012-1-1-01-Z21_C"
+}

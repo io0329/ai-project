@@ -1,0 +1,24 @@
+{
+    "exercise": "스탠딩 니업",
+    "type": "맨몸 운동",
+    "pose": "선 자세",
+    "conditions": [
+        {
+            "condition": "시선 정면",
+            "value": false
+        },
+        {
+            "condition": "척추 중립",
+            "value": true
+        },
+        {
+            "condition": "무릎 충분히 올라오고",
+            "value": false
+        },
+        {
+            "condition": "이완시 다리 긴장 유지",
+            "value": true
+        }
+    ],
+    "image_folder_path": "Day05_200925_F/5/C/047-1-1-02-Z21_C"
+}
