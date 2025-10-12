@@ -5,14 +5,7 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="03db1afa-0257-4506-a489-f30bbc97fb90" name="변경" comment="">
-      <change afterPath="$PROJECT_DIR$/ai/models/saved_models/.gitkeep" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/build_dataset.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/convert_to_tflite.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/evaluate_model.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/segment_data.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/train_model.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai/models/.gitkeep" beforeDir="false" afterPath="$PROJECT_DIR$/ai/models/checkpoints/.gitkeep" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
