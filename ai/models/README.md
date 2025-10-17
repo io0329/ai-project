@@ -9,4 +9,4 @@
 모델 파일은 `../scripts/training/` 경로에 있는 훈련 스크립트(예: `train_single_model.py`)를 실행하면 자동으로 생성되어 이 폴더에 저장됩니다.
 
 -   **`.h5` 파일**: TensorFlow/Keras 훈련 결과물입니다.
--   **`.tflite` 파일**: `convert_to_tflite.py` 스크립트를 통해 생성되며, 모바일 앱에 탑재하기 위한 경량 모델 파일입니다.
+-   **`.tflite` 파일**: `convert_to_tflite.py` 스크립트를 통해 생성되며, 모바일 앱에 탑재하기 위한 경량 모델 파일입니다.c
