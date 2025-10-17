@@ -6,10 +6,10 @@ from tqdm import tqdm
 
 # --- 설정 ---
 # 1. 원본 JSON 파일들이 들어있는 폴더 경로
-SOURCE_JSON_DIRECTORY = "D:\GC\AI-project\dataset"
+SOURCE_JSON_DIRECTORY = "../data/raw"
 
 # 2. 결과물을 저장할 폴더 경로
-OUTPUT_DIRECTORY = "D:\GC\image_extract\dataset_original"
+OUTPUT_DIRECTORY = "../data/processed_1"
 
 
 # ---
