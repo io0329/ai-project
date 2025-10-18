@@ -1,4 +1,5 @@
 import os
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 import sys
 import json
 import glob
@@ -16,14 +17,14 @@ from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLRO
 # --- 1. 경로 설정 ---
 try:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    PROJECT_ROOT = os.path.abspath(os.path.join(BASE_DIR, '..', '..'))
+    PROJECT_ROOT = os.path.abspath(os.path.join(BASE_DIR, '..', '..', '..'))
 except NameError:
-    PROJECT_ROOT = os.path.abspath('.')
+    PROJECT_ROOT = os.path.abspath(os.path.join('.', '..'))
 
-DATASET_DIR = os.path.join(PROJECT_ROOT, "npy_datasets")
-SAVED_MODELS_DIR = os.path.join(PROJECT_ROOT, "models", "saved_models")
-TFLITE_DIR = os.path.join(PROJECT_ROOT, "models", "tflites")
-PLOTS_DIR = os.path.join(PROJECT_ROOT, "models", "plots")
+DATASET_DIR = os.path.join(PROJECT_ROOT, "ai", "data", "processed")
+SAVED_MODELS_DIR = os.path.join(PROJECT_ROOT, "ai", "models", "saved_models")
+TFLITE_DIR = os.path.join(PROJECT_ROOT, "ai", "models", "tflites")
+PLOTS_DIR = os.path.join(PROJECT_ROOT, "ai", "models", "plots")
 
 
 # --- 2. 모델 생성 및 튜닝 설정 ---
@@ -63,7 +64,7 @@ def train_model(exercise_name, job_id):
         os.makedirs(PLOTS_DIR, exist_ok=True)
 
         base_filename = f"{exercise_name}_{job_id}"
-        h5_path = os.path.join(SAVED_MODELS_DIR, f"{base_filename}.h5")
+        h5_path = os.path.join(SAVED_MODELS_DIR, f"{base_filename}.keras")
         tflite_path = os.path.join(TFLITE_DIR, f"{base_filename}.tflite")
         plot_path = os.path.join(PLOTS_DIR, f"{base_filename}_history.png")
 
@@ -80,9 +81,23 @@ def train_model(exercise_name, job_id):
         test_f1 = f1_score(y_test, y_pred, average='macro', zero_division=0)
 
         converter = tf.lite.TFLiteConverter.from_keras_model(model)
+
+        # --- ▼▼▼ 오류 해결을 위해 추가된 3줄 ▼▼▼ ---
+        converter.target_spec.supported_ops = [
+            tf.lite.OpsSet.TFLITE_BUILTINS,  # TFLite 기본 연산자 세트
+            tf.lite.OpsSet.SELECT_TF_OPS  # TensorFlow 연산자 세트 (호환성 옵션)
+        ]
+        # --- ▲▲▲ ---
+
         converter.optimizations = [tf.lite.Optimize.DEFAULT]
         with open(tflite_path, 'wb') as f:
             f.write(converter.convert())
+        try:
+            plt.rc('font', family='Malgun Gothic')
+            plt.rc('axes', unicode_minus=False)  # 마이너스 기호 깨짐 방지
+        except Exception as e:
+            # 폰트가 없어도 오류 없이 그냥 넘어감
+            print(f"경고: 한글 폰트 설정에 실패했습니다. {e}")
 
         plt.figure(figsize=(12, 5));
         plt.suptitle(f"'{exercise_name}' Training History (Job: {job_id})")

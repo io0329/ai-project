@@ -5,16 +5,17 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="03db1afa-0257-4506-a489-f30bbc97fb90" name="변경" comment="">
-      <change afterPath="$PROJECT_DIR$/ai/scripts/run_preprocessing.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/api/AdminAiController.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/api/AiModel.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/api/AiModelRepository.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/api/AiTrainingService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai/scripts/3.split_reps_universal.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/3.split_reps_universal.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai/scripts/4.create_dataset_by_exercise.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/4.create_dataset_by_exercise.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai/scripts/5.train_all_models(local_test).py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/5.train_all_models(local_test).py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai/scripts/train_single_model.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/train_single_model.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/1.process_jsons_folder_path(local).py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/2.add_landmarks_to_jsons(local).py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/3.split_reps_universal.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/4.create_dataset_by_exercise.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/5.train_all_models(local_test).py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/6.convert_to_tflites.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/activate_model.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/management/get_model_manifest.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/run_full_pipeline.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/train_single_model.py" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
