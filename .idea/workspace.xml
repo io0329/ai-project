@@ -5,13 +5,14 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="03db1afa-0257-4506-a489-f30bbc97fb90" name="변경" comment="">
-      <change afterPath="$PROJECT_DIR$/ai/scripts/activate_model.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/config.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/get_all_models.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/predict.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/run_full_pipeline.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ai/scripts/train_single_model.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ai/scripts/management/get_model_manifest.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/1.process_jsons_folder_path.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/1.process_jsons_folder_path(local).py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/2.add_landmarks_to_jsons.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/2.add_landmarks_to_jsons(local).py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/5.train_all_models.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/5.train_all_models(local_test).py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/get_all_models.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/run_full_pipeline.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/run_full_pipeline.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai/scripts/train_single_model.py" beforeDir="false" afterPath="$PROJECT_DIR$/ai/scripts/train_single_model.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
