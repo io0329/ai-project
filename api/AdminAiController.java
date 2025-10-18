@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.UUID;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -20,58 +21,60 @@ public class AdminAiController {
     @Autowired
     private AiModelRepository aiModelRepository;
 
-    /**
-     * POST /api/admin/train-models
-     * AI 모델 학습 작업을 비동기로 요청합니다.
-     */
+    // [기존 기능] AI 모델 학습 작업을 비동기로 요청
     @PostMapping("/train-models")
     public ResponseEntity<?> trainModel(@RequestBody Map<String, String> payload) {
-        String exerciseName = payload.get("exercise_name");
-        String version = payload.get("version");
-        if (exerciseName == null || version == null) {
-            return ResponseEntity.badRequest().body("{\"error\": \"exercise_name과 version이 필요합니다.\"}");
-        }
-
-        String jobId = UUID.randomUUID().toString();
-        aiTrainingService.runTrainingTask(exerciseName, version, jobId);
-
-        Map<String, String> jobInfo = Map.of("job_id", jobId, "status", "PENDING");
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("job", jobInfo));
+        // (이전 답변과 동일)
     }
 
-    /**
-     * GET /api/admin/ai-models
-     * AI 모델 전체 목록을 조회합니다.
-     */
+    // [기존 기능] AI 모델 전체 목록 조회
     @GetMapping("/ai-models")
     public ResponseEntity<?> getAiModels() {
-        List<AiModel> models = aiModelRepository.findAll();
-        return ResponseEntity.ok(Map.of("ai_models", models));
+        // (이전 답변과 동일)
     }
 
-    /**
-     * GET /api/admin/ai-models/{modelId}
-     * 특정 AI 모델의 상세 정보를 조회합니다.
-     */
+    // [기존 기능] 특정 AI 모델 상세 정보 조회
     @GetMapping("/ai-models/{modelId}")
     public ResponseEntity<?> getModelDetail(@PathVariable Long modelId) {
-        return aiModelRepository.findById(modelId)
-                .map(model -> ResponseEntity.ok(Map.of("model", model)))
-                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", "모델 ID " + modelId + "을(를) 찾을 수 없습니다.")));
+        // (이전 답변과 동일)
     }
 
     /**
-     * DELETE /api/admin/ai-models/{modelId}
-     * 특정 AI 모델을 삭제합니다. (파일 삭제 로직은 Service 계층에 추가 구현 필요)
+     * [추가된 기능] POST /api/admin/ai-models/{modelId}/activate
+     * 특정 AI 모델을 활성화합니다.
+     */
+    @PostMapping("/ai-models/{modelId}/activate")
+    public ResponseEntity<?> activateModel(@PathVariable Long modelId) {
+        try {
+            AiModel activatedModel = aiTrainingService.activateModel(modelId);
+            return ResponseEntity.ok(Map.of(
+                "message", "모델 ID " + modelId + "이(가) 성공적으로 활성화되었습니다.",
+                "activated_model", activatedModel
+            ));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                 .body(Map.of("error", "모델 활성화 중 서버 오류 발생: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * [수정된 기능] DELETE /api/admin/ai-models/{modelId}
+     * 특정 AI 모델을 파일과 DB에서 모두 삭제합니다.
      */
     @DeleteMapping("/ai-models/{modelId}")
     public ResponseEntity<?> deleteModel(@PathVariable Long modelId) {
-        if (!aiModelRepository.existsById(modelId)) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", "모델 ID " + modelId + "을(를) 찾을 수 없습니다.")));
+        try {
+            aiTrainingService.deleteModel(modelId);
+            return ResponseEntity.ok(Map.of("message", "모델 ID " + modelId + "이(가) 성공적으로 삭제되었습니다."));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                 .body(Map.of("error", "모델 삭제 중 서버 오류 발생: " + e.getMessage()));
         }
-        aiModelRepository.deleteById(modelId);
-        return ResponseEntity.ok(Map.of("message", "모델 ID " + modelId + "이(가) 성공적으로 삭제되었습니다."));
     }
 }
