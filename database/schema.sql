@@ -10,12 +10,12 @@ CREATE TABLE `users` (
 	`login_id` VARCHAR(64) NOT NULL,
 	`password_hash` VARCHAR(255) NOT NULL,
 	`password_algo` VARCHAR(16) NOT NULL,
-	`is_verified` TINYINT NOT NULL DEFAULT 0,
+	`is_verified` TINYINT(1) NOT NULL DEFAULT 0,
 	`nickname` VARCHAR(64) NOT NULL,
 	`birth_date` DATE NULL,
-	`sex` TINYINT NULL,
-	`balance_mileage` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'default 0',
-	`role` TINYINT NOT NULL,
+	`sex` TINYINT(1) NULL,
+	`balance_mileage` INT UNSIGNED NOT NULL DEFAULT 0,
+	`role` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=사용, 0=정지',
 	`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	`updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	CONSTRAINT `pk_users` PRIMARY KEY (`id`),
@@ -52,7 +52,7 @@ CREATE TABLE `auth_codes` (
 
 -- =========================================================
 -- version : 0.2
--- datetime : 2025-10-18 23:00:00
+-- datetime : 2025-10-19 00:23:00
 -- descrpition : 운동정보, ai 모델 및 그 연결 관리
 -- =========================================================
 CREATE TABLE `exercises` (
@@ -85,7 +85,6 @@ CREATE TABLE `ai_models` (
         REFERENCES `exercises`(`id`) ON UPDATE RESTRICT ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
----- 추가된 테이블 (운동 하나당 활성화된 모델 선정)
 CREATE TABLE `exercise_active_model` (
     `exercise_id` INT UNSIGNED NOT NULL,
     `ai_model_id` INT UNSIGNED NOT NULL,
@@ -95,4 +94,93 @@ CREATE TABLE `exercise_active_model` (
         REFERENCES `exercises`(`id`) ON UPDATE RESTRICT ON DELETE CASCADE,
     CONSTRAINT `fk_eam_ai_model` FOREIGN KEY (`ai_model_id`)
         REFERENCES `ai_models`(`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- =========================================================
+-- version : 0.3
+-- datetime : 2025-10-19 02:00:00
+-- descrpition : 회원의 운동 및 마일리지 관리
+-- =========================================================
+CREATE TABLE `mileage_ledger` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` INT UNSIGNED NOT NULL,
+    `amount` INT UNSIGNED NOT NULL,
+    `direction` TINYINT(1) NOT NULL COMMENT '1=적립(credit), 0=차감(debit)',
+    `ref_type` VARCHAR(64) NOT NULL COMMENT '출처 테이블/유형 (예: challenge_class1, user_exercise_unlock 등)',
+    `ref_id` INT UNSIGNED NOT NULL COMMENT '출처 레코드의 id',
+	`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `pk_mileage_ledger` PRIMARY KEY (`id`),
+	CONSTRAINT `fk_mileage_ledger_user` FOREIGN KEY (`user_id`) 
+        REFERENCES `users`(`id`) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `user_exercises` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	`user_id` INT UNSIGNED NOT NULL,
+	`exercise_id` INT UNSIGNED NOT NULL,
+	`unlocked_at` DATETIME NULL COMMENT 'null 은 잠금상태',
+	`mileage_id` INT UNSIGNED NULL,
+	`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `pk_user_exercises` PRIMARY KEY (`id`),
+    CONSTRAINT `uk_user_exercises_user_exercise` UNIQUE (`user_id`, `exercise_id`),
+    CONSTRAINT `fk user_exercises_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users`(`id`) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT `fk user_exercises_exercise` FOREIGN KEY (`exercise_id`)
+        REFERENCES `exercises`(`id`) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT `fk user_exercises_mileage` FOREIGN KEY (`mileage_id`)
+        REFERENCES `mileage_ledger`(`id`) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+---- total_duration_sec, total_count 변수타입 상세하게 변경, check로 상한검증 추가
+CREATE TABLE `exercise_sets` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	`user_exercise_id` INT UNSIGNED NOT NULL,
+	`started_at` DATETIME NOT NULL,
+	`total_duration_sec` SMALLINT UNSIGNED NOT NULL,
+	`total_count` TINYINT UNSIGNED NOT NULL,
+	`avg_accuracy` DECIMAL(5,2) NOT NULL,
+    CONSTRAINT `pk_exercise_sets` PRIMARY KEY (`id`),
+    CONSTRAINT `fk exercise_sets_user_exercise` FOREIGN KEY (`user_exercise_id`)
+        REFERENCES `user_exercises`(`id`) ON UPDATE CASCADE ON DELETE CASCADE,
+    CHECK (`total_duration_sec` <= 10800),  -- 운동시간 3시간 상한
+    CHECK (`total_count` <= 100)  -- 운동횟수 100회 상한
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- 1) mileage_id가 한개면, 각 도전 별로 보상을 취급 못함
+-- 따라서 mileage_id 하나 대신, 각 received에 mileage_id를 넣었습니다.
+-- 2) 나중에는 달성을 출석->class1->class2... 로만 True가 들어가게끔 해보겠습니다. (미정)
+-- 3) 달성을 해야지만 보상수령이 들어갈 수 있게끔 제약 추가하겠습니다.
+CREATE TABLE `challenges` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	`user_id` INT UNSIGNED NOT NULL,
+	`challenge_date` DATE NOT NULL,
+	-- `mileage_id` INT UNSIGNED NULL,
+	`achieved_attendance` TINYINT(1) NOT NULL DEFAULT 0,
+	`achieved_class1` TINYINT(1) NOT NULL DEFAULT 0,
+	`achieved_class2` TINYINT(1) NOT NULL DEFAULT 0,
+	`achieved_class3` TINYINT(1) NOT NULL DEFAULT 0,
+	`received_attendance_mileage_id` INT UNSIGNED NULL COMMENT 'null 은 보상미수령',
+	`received_class1_mileage_id` INT UNSIGNED NULL COMMENT 'null 은 보상미수령',
+	`received_class2_mileage_id` INT UNSIGNED NULL COMMENT 'null 은 보상미수령',
+	`received_class3_mileage_id` INT UNSIGNED NULL COMMENT 'null 은 보상미수령',
+
+    CONSTRAINT `pk_challenges` PRIMARY KEY (`id`),
+    CONSTRAINT `uk_challenges_user_date` UNIQUE (`user_id`, `challenge_date`),
+    CONSTRAINT `fk_challenges_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users`(`id`) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT `fk_challenges_r_att` FOREIGN KEY (`received_attendance_mileage_id`)
+        REFERENCES `mileage_ledger`(`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT `fk_challenges_r_c1` FOREIGN KEY (`received_class1_mileage_id`)
+        REFERENCES `mileage_ledger`(`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT `fk_challenges_r_c2` FOREIGN KEY (`received_class2_mileage_id`)
+        REFERENCES `mileage_ledger`(`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT `fk_challenges_r_c3` FOREIGN KEY (`received_class3_mileage_id`)
+        REFERENCES `mileage_ledger`(`id`) ON UPDATE CASCADE ON DELETE RESTRICT
+
+    /*
+    여기에 check 검증을 추가할 예정입니다.
+    */
+
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
