@@ -1,0 +1,34 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.0' // 최신 버전 사용
+    id 'io.spring.dependency-management' version '1.1.4'
+}
+
+group = 'com.ato'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    sourceCompatibility = '17'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // 웹 API를 만들기 위한 필수 라이브러리
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    // DB와 통신(JPA)하기 위한 라이브러리
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    // 코드를 간결하게 만들어주는 Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // --- 테스트용 ---
+    // 실제 DB 대신 사용할 임시 인메모리 DB
+    runtimeOnly 'com.h2database:h2'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
