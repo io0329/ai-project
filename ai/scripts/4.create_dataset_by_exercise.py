@@ -7,10 +7,10 @@ from tqdm import tqdm
 
 # --- 설정 ---
 # 1. 분할된 '운동 1회' JSON 파일들이 들어있는 폴더
-REPS_JSON_DIRECTORY = "./dataset_final/"
+REPS_JSON_DIRECTORY = "../data/features"
 
 # 2. 최종 데이터셋(.npy)을 저장할 폴더
-OUTPUT_DIRECTORY = "./npy_datasets/"
+OUTPUT_DIRECTORY = "../data/processed"
 
 # 3. 데이터 처리 설정
 TARGET_LENGTH = 20
@@ -43,7 +43,7 @@ def normalize_pose_landmarks(landmarks_input):
 
 def create_final_datasets(reps_folder, output_folder):
     os.makedirs(output_folder, exist_ok=True)
-    json_files = glob.glob(os.path.join(reps_folder, '*.json'))
+    json_files = glob.glob(os.path.join(reps_folder, '**', '*.json'), recursive=True)
 
     if not json_files:
         print(f"오류: '{reps_folder}' 폴더에 처리할 JSON 파일이 없습니다.")

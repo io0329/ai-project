@@ -11,8 +11,8 @@ import matplotlib.pyplot as plt
 from datetime import datetime  # <--- 추가된 부분: 날짜와 시간 기록을 위해 임포트
 
 # --- 1. 설정 ---
-DATASET_DIRECTORY = "./npy_datasets/"
-MODELS_DIRECTORY = "./models/"
+DATASET_DIRECTORY = "../data/processed/"
+MODELS_DIRECTORY = "../models/saved_models/"
 LOG_FILE = "training_log.txt"  # <--- 추가된 부분: 훈련 결과를 저장할 로그 파일 이름
 
 

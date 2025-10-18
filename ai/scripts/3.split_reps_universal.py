@@ -57,13 +57,13 @@ EXERCISE_PROFILES = {
 }
 
 # --- 2. 설정 ---
-SOURCE_JSON_DIRECTORY = "./dataset_original/"
-OUTPUT_DIRECTORY = "./dataset_final/"
+SOURCE_JSON_DIRECTORY = "../data/raw"
+OUTPUT_DIRECTORY = "../data/features"
 
 
 def split_all_reps_by_profile(source_folder, output_folder):
     os.makedirs(output_folder, exist_ok=True)
-    json_files = glob.glob(os.path.join(source_folder, '*.json'))
+    json_files = glob.glob(os.path.join(source_folder, '**', '*.json'), recursive=True)
 
     if not json_files:
         print(f"오류: '{source_folder}' 폴더에 JSON 파일이 없습니다.")
