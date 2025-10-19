@@ -65,7 +65,7 @@ CREATE TABLE `exercises` (
 	`sample_video_url` VARCHAR(100)	NOT NULL,
 	`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	`updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-	CONSTRAINT `pk_exercises` PRIMARY KEY (`id`),
+	CONSTRAINT `pk_exercises` PRIMARY KEY (`id`)
 	-- CONSTRAINT `fk_exercises_ai_models` FOREIGN KEY (`ai_model_id`) 
     --     REFERENCES `ai_models`(`id`)
     --     ON UPDATE CASCADE ON DELETE CASCADE
@@ -90,7 +90,7 @@ CREATE TABLE `exercise_active_model` (
     `ai_model_id` INT UNSIGNED NOT NULL,
     CONSTRAINT `pk_eam_exercise` UNIQUE (`exercise_id`),
     CONSTRAINT `uq_eam_ai_model` UNIQUE (`ai_model_id`),
-    CONSTRAINT `fk_eam_exercise` FOREIGN KEY (`exercise_id`),
+    CONSTRAINT `fk_eam_exercise` FOREIGN KEY (`exercise_id`)
         REFERENCES `exercises`(`id`) ON UPDATE RESTRICT ON DELETE CASCADE,
     CONSTRAINT `fk_eam_ai_model` FOREIGN KEY (`ai_model_id`)
         REFERENCES `ai_models`(`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -132,7 +132,7 @@ CREATE TABLE `user_exercises` (
         REFERENCES `mileage_ledger`(`id`) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
----- total_duration_sec, total_count 변수타입 상세하게 변경, check로 상한검증 추가
+-- total_duration_sec, total_count 변수타입 상세하게 변경, check로 상한검증 추가
 CREATE TABLE `exercise_sets` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
 	`user_exercise_id` INT UNSIGNED NOT NULL,
@@ -184,3 +184,5 @@ CREATE TABLE `challenges` (
     */
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
