@@ -94,17 +94,21 @@ pip install -r requirements.txt
 python scripts/training/5.train_all_models(local_test).py
 ```
 
-팀원 및 역할
-역할,이름,주요 담당
-팀장 / AI,김선호,"AI 모델 설계, 훈련 파이프라인 구축 및 서버 연동"
-백엔드,이준우,Spring Boot 기반 REST API 설계 및 개발
-모바일 앱,양준석,안드로이드 앱 UI/UX 및 기능 구현
-관리자 웹,채동원,React 기반 관리자 웹 페이지 UI 및 기능 구현
-데이터베이스,이상우,"DB 스키마 설계, 구축 및 데이터 관리"
+### 팀원 및 역할
 
+| 역할 | 이름 | 주요 담당 |
+| :--- | :--- | :--- |
+| **팀장 / AI** | 김선호 | AI 모델 설계, 훈련 파이프라인 구축 및 서버 연동 |
+| **백엔드** | 이준우 | Spring Boot 기반 REST API 설계 및 개발 |
+| **모바일 앱** | 양준석 | 안드로이드 앱 UI/UX 및 기능 구현 |
+| **관리자 웹** | 채동원 | React 기반 관리자 웹 페이지 UI 및 기능 구현 |
+| **데이터베이스** | 이상우 | DB 스키마 설계, 구축 및 데이터 관리 |
 
+---
 
-디렉터리 구조
+### 디렉터리 구조
+
+```
 ai-proejct/
 ├── ai/         # AI 모델 훈련 및 데이터 처리 관련 파이썬 코드
 ├── database/   # DB 스키마(schema.sql) 및 마이그레이션 파일
@@ -113,3 +117,4 @@ ai-proejct/
     ├── backend-api/  # Spring Boot 백엔드 서버
     ├── admin-web/    # React 기반 관리자 웹
     └── mobile-app/   # Android 모바일 앱
+```
