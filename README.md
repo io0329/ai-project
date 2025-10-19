@@ -68,9 +68,10 @@ cd services/backend-api
 # 3. Gradle을 사용하여 서버 실행
 ./gradlew bootRun
 
+```
+
 ### 2. 관리자 웹 서버 실행 (`admin-web`)
-
-
+```bash
 # 1. 폴더 이동
 cd services/admin-web
 
@@ -80,8 +81,9 @@ npm install
 # 3. 개발 서버 실행
 npm start
 
+```
 ### 3. AI스크립트 (`ai`)
-
+```bash
 # 1. 폴더 이동
 cd ai
 
@@ -90,6 +92,7 @@ pip install -r requirements.txt
 
 # 3. 로컬 테스트용 훈련 스크립트 실행
 python scripts/training/5.train_all_models(local_test).py
+```
 
 팀원 및 역할
 역할,이름,주요 담당
