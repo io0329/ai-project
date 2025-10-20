@@ -18,4 +18,3 @@ public interface AuthCodeRepository extends JpaRepository<AuthCode, Long> {
     Optional<AuthCode> findTopByUserOrderByCreatedAtDesc(User user);
 }
 
-

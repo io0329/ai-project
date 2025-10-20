@@ -34,6 +34,9 @@ public class User {
     @Column(nullable = false, length = 64)
     private String nickname;
     
+    @Column(length = 255)
+    private String email;
+    
     @Column(name = "birth_date")
     private LocalDate birthDate;
     

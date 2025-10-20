@@ -1,5 +1,20 @@
 package com.ato.aiproject.user.dto;
 
-// 로그인 요청 시 아이디/비밀번호를 담는 객체
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class LoginRequestDto {
+    
+    @NotBlank(message = "아이디를 입력해주세요")
+    private String login_id;
+    
+    @NotBlank(message = "비밀번호를 입력해주세요")
+    private String password;
+}
