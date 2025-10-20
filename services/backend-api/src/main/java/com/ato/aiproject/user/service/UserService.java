@@ -1,5 +1,72 @@
 package com.ato.aiproject.user.service;
 
-// 사용자 정보 수정, 탈퇴 등 실제 비즈니스 로직 수행
+import com.ato.aiproject.core.entity.User;
+import com.ato.aiproject.core.jwt.JwtUtil;
+import com.ato.aiproject.core.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-
+@Service
+@RequiredArgsConstructor
+public class UserService {
+    
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    
+    /**
+     * 비밀번호 변경
+     * @param token JWT 토큰
+     * @param currentPassword 현재 비밀번호
+     * @param newPassword 새 비밀번호
+     */
+    @Transactional
+    public void changePassword(String token, String currentPassword, String newPassword) {
+        // 1. JWT 토큰에서 로그인 아이디 추출
+        String loginId;
+        try {
+            loginId = jwtUtil.getLoginIdFromToken(token);
+        } catch (Exception e) {
+            throw new RuntimeException("유효하지 않은 토큰입니다");
+        }
+        
+        // 2. 사용자 조회
+        User user = userRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
+        
+        // 3. 현재 비밀번호 확인
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new RuntimeException("현재 비밀번호가 일치하지 않습니다");
+        }
+        
+        // 4. 새 비밀번호로 변경
+        String newPasswordHash = passwordEncoder.encode(newPassword);
+        user.setPasswordHash(newPasswordHash);
+        
+        userRepository.save(user);
+    }
+    
+    /**
+     * 회원 탈퇴
+     * @param token JWT 토큰
+     */
+    @Transactional
+    public void deleteAccount(String token) {
+        // 1. JWT 토큰에서 로그인 아이디 추출
+        String loginId;
+        try {
+            loginId = jwtUtil.getLoginIdFromToken(token);
+        } catch (Exception e) {
+            throw new RuntimeException("유효하지 않은 토큰입니다");
+        }
+        
+        // 2. 사용자 조회
+        User user = userRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
+        
+        // 3. 사용자 삭제 (연관된 데이터는 ON DELETE CASCADE로 자동 삭제됨)
+        userRepository.delete(user);
+    }
+}
