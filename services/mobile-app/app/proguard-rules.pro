@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Add project specific ProGuard rules here.
+-keepattributes Signature
+-keepattributes *Annotation*
+-keep class com.google.gson.** { *; }
+-keep class com.squareup.okhttp3.** { *; }
+-keep class retrofit2.** { *; }
+#,allowobfuscation class * {
+#  @com.google.gson.annotations.SerializedName <fields>;
+#}

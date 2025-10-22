@@ -57,7 +57,7 @@ data class SignupRequest(
 )
 
 data class EmailVerificationRequest(
-    val code: String
+    val code: Int
 )
 
 data class IdCheckRequest(
@@ -69,18 +69,26 @@ data class LoginRequest(
     val password: String
 )
 
-data class PasswordChangeRequest(
+data class PasswordResetRequest(
     val login_id: String,
     val email: String
 )
 
-data class PasswordConfirmRequest(
+data class PasswordResetVerifyRequest(
+    val code: Int
+)
+
+data class PasswordResetConfirmRequest(
     val newPassword: String,
     val confirmPassword: String
 )
 
 data class FindIdRequest(
     val email: String
+)
+
+data class FindIdVerifyRequest(
+    val code: Int
 )
 
 data class ApiResponse(
@@ -91,13 +99,31 @@ data class ApiResponse(
     val login_id: String? = null
 )
 
+data class ExerciseData(
+    val exercise_id: Int,
+    val name: String,
+    val category: String,
+    val is_locked: Boolean,
+    val unlock_cost: Int?
+)
+
+data class ExerciseListResponse(
+    val success: Boolean,
+    val result_code: Int,
+    val message: String,
+    val exercises: List<ExerciseData>
+)
+
 // Retrofit API 인터페이스
 interface ApiService {
     @POST("api/auth/signup")
     suspend fun signup(@Body request: SignupRequest): ApiResponse
 
-    @POST("api/auth/verify-email")
-    suspend fun verifyEmail(@Body request: EmailVerificationRequest): ApiResponse
+    @POST("api/auth/signup/verify-email")
+    suspend fun verifyEmail(
+        @Body request: EmailVerificationRequest,
+        @Query("login_id") loginId: String
+    ): ApiResponse
 
     @POST("api/auth/check-id")
     suspend fun checkId(@Body request: IdCheckRequest): ApiResponse
@@ -106,25 +132,46 @@ interface ApiService {
     suspend fun login(@Body request: LoginRequest): ApiResponse
 
     @POST("api/auth/logout")
-    suspend fun logout(): ApiResponse
+    suspend fun logout(@Header("Authorization") token: String): ApiResponse
 
-    @POST("api/auth/password-reset-request")
-    suspend fun requestPasswordReset(@Body request: PasswordChangeRequest): ApiResponse
+    @POST("api/user/password-reset/request")
+    suspend fun requestPasswordReset(@Body request: PasswordResetRequest): ApiResponse
 
-    @POST("api/auth/password-reset-confirm")
-    suspend fun confirmPasswordReset(@Body request: PasswordConfirmRequest): ApiResponse
+    @POST("api/user/password-reset/request/verify-email")
+    suspend fun verifyPasswordResetEmail(
+        @Body request: PasswordResetVerifyRequest,
+        @Query("login_id") loginId: String,
+        @Query("email") email: String
+    ): ApiResponse
+
+    @POST("api/user/password-reset/confirm")
+    suspend fun confirmPasswordReset(
+        @Body request: PasswordResetConfirmRequest,
+        @Query("login_id") loginId: String,
+        @Query("email") email: String
+    ): ApiResponse
 
     @POST("api/auth/find-id")
     suspend fun findId(@Body request: FindIdRequest): ApiResponse
 
-    @POST("api/auth/find-id-verify")
-    suspend fun findIdVerify(@Body request: EmailVerificationRequest): ApiResponse
+    @POST("api/auth/find-id/verify-email")
+    suspend fun findIdVerify(
+        @Body request: FindIdVerifyRequest,
+        @Query("email") email: String
+    ): ApiResponse
+
+    @GET("api/users/me/exercises")
+    suspend fun getExercises(
+        @Header("Authorization") token: String,
+        @Query("category") category: String? = null
+    ): ExerciseListResponse
 }
 
 // Retrofit 클라이언트
 object RetrofitClient {
-    private const val BASE_URL = "https://your-api-server.com/" // 실제 서버 URL로 변경 필요
-    const val USE_MOCK_MODE = true // 테스트용: true로 설정하면 서버 없이 테스트 가능
+    private const val BASE_URL = "https://your-api-server.com/"
+    const val USE_MOCK_MODE = true
+    var accessToken: String? = null
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
@@ -146,7 +193,6 @@ object RetrofitClient {
             .create(ApiService::class.java)
     }
 
-    // Mock 응답 생성
     fun createMockResponse(success: Boolean = true, message: String = "성공", loginId: String? = null): ApiResponse {
         return ApiResponse(
             success = success,
@@ -154,6 +200,32 @@ object RetrofitClient {
             message = message,
             data = if (success) mapOf("access_token" to "mock_token_12345", "nickname" to "테스트유저") else null,
             login_id = loginId
+        )
+    }
+
+    fun createMockExerciseList(): ExerciseListResponse {
+        val exercises = listOf(
+            ExerciseData(1, "스탠딩 니업", "선 자세", false, null),
+            ExerciseData(2, "Y - Exercise", "엎드린 자세", true, 100),
+            ExerciseData(3, "니푸쉬업", "엎드린 자세", true, 150),
+            ExerciseData(4, "굿모닝", "선 자세", false, null),
+            ExerciseData(5, "푸시업", "엎드린 자세", false, null),
+            ExerciseData(6, "힙쓰러스트", "누운 자세", true, 200),
+            ExerciseData(7, "시저크로스", "누운 자세", false, null),
+            ExerciseData(8, "바이시클 크런치", "누운 자세", false, null),
+            ExerciseData(9, "크런치", "누운 자세", false, null),
+            ExerciseData(10, "크로스 런지", "선 자세", true, 180),
+            ExerciseData(11, "사이드 런지", "선 자세", false, null),
+            ExerciseData(12, "스텝 백워드 다이나믹 런지", "선 자세", true, 220),
+            ExerciseData(13, "스텝 포워드 다이나믹 런지", "선 자세", true, 220),
+            ExerciseData(14, "스탠딩 사이드 크런치", "선 자세", false, null),
+            ExerciseData(15, "라잉 레그 레이즈", "누운 자세", true, 190)
+        )
+        return ExerciseListResponse(
+            success = true,
+            result_code = 200,
+            message = "운동 목록 조회 성공",
+            exercises = exercises
         )
     }
 }
@@ -306,9 +378,24 @@ fun StartScreen(
                                 isLoading = true
                                 scope.launch {
                                     try {
-                                        val response = RetrofitClient.apiService.login(
-                                            LoginRequest(id, password)
-                                        )
+                                        val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                            kotlinx.coroutines.delay(1000)
+                                            val mockResponse = RetrofitClient.createMockResponse(
+                                                success = true,
+                                                message = "로그인 성공"
+                                            )
+                                            RetrofitClient.accessToken = mockResponse.data?.get("access_token") as? String
+                                            mockResponse
+                                        } else {
+                                            val response = RetrofitClient.apiService.login(
+                                                LoginRequest(id, password)
+                                            )
+                                            if (response.success) {
+                                                RetrofitClient.accessToken = response.data?.get("access_token") as? String
+                                            }
+                                            response
+                                        }
+
                                         isLoading = false
                                         if (response.success) {
                                             showLoginDialog = true
@@ -427,11 +514,13 @@ fun SignupScreen(onBack: () -> Unit) {
     var isIdChecked by remember { mutableStateOf(false) }
     var isEmailVerified by remember { mutableStateOf(false) }
     var showCodeInput by remember { mutableStateOf(false) }
-    var sentCode by remember { mutableStateOf("") }
+    var sentCode by remember { mutableStateOf(0) }
     var remainingTime by remember { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var showErrorDialog by remember { mutableStateOf(false) }
+    var showIdCheckSuccessDialog by remember { mutableStateOf(false) }
+    var showEmailSentDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(remainingTime) {
@@ -439,7 +528,7 @@ fun SignupScreen(onBack: () -> Unit) {
             kotlinx.coroutines.delay(1000L)
             remainingTime--
         } else if (showCodeInput && !isEmailVerified) {
-            sentCode = ""
+            sentCode = 0
         }
     }
 
@@ -487,9 +576,8 @@ fun SignupScreen(onBack: () -> Unit) {
                             isLoading = true
                             scope.launch {
                                 try {
-                                    // Mock 모드 체크
                                     val response = if (RetrofitClient.USE_MOCK_MODE) {
-                                        kotlinx.coroutines.delay(1000) // 서버 응답 시뮬레이션
+                                        kotlinx.coroutines.delay(1000)
                                         RetrofitClient.createMockResponse(
                                             success = true,
                                             message = "사용 가능한 아이디입니다."
@@ -501,25 +589,15 @@ fun SignupScreen(onBack: () -> Unit) {
                                     isLoading = false
                                     if (response.success) {
                                         isIdChecked = true
+                                        showIdCheckSuccessDialog = true
                                     } else {
                                         errorMessage = response.message
                                         showErrorDialog = true
                                     }
-                                } catch (e: java.net.UnknownHostException) {
-                                    isLoading = false
-                                    errorMessage = "서버에 연결할 수 없습니다.\n네트워크 연결을 확인해주세요."
-                                    showErrorDialog = true
-                                    android.util.Log.e("SignupScreen", "Network error: ${e.message}")
-                                } catch (e: java.net.SocketTimeoutException) {
-                                    isLoading = false
-                                    errorMessage = "서버 응답 시간이 초과되었습니다."
-                                    showErrorDialog = true
-                                    android.util.Log.e("SignupScreen", "Timeout error: ${e.message}")
                                 } catch (e: Exception) {
                                     isLoading = false
-                                    errorMessage = "오류가 발생했습니다: ${e.message}"
+                                    errorMessage = "아이디 중복 확인에 실패했습니다: ${e.message}"
                                     showErrorDialog = true
-                                    android.util.Log.e("SignupScreen", "Error: ${e.message}", e)
                                 }
                             }
                         },
@@ -559,9 +637,10 @@ fun SignupScreen(onBack: () -> Unit) {
                 OutlinedTextField(
                     value = birthdate,
                     onValueChange = { birthdate = it },
-                    label = { Text("생년월일 (YYYY-MM-DD)") },
+                    label = { Text("생년월일 (YYYYMMDD)") },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    placeholder = { Text("예: 19990101") }
                 )
             }
 
@@ -581,7 +660,8 @@ fun SignupScreen(onBack: () -> Unit) {
                     onValueChange = { gender = it },
                     label = { Text("성별 (0: 남성, 1: 여성)") },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    placeholder = { Text("0 또는 1") }
                 )
             }
 
@@ -614,16 +694,21 @@ fun SignupScreen(onBack: () -> Unit) {
                                 showErrorDialog = true
                                 return@Button
                             }
+                            val genderInt = gender.toIntOrNull()
+                            if (genderInt == null || (genderInt != 0 && genderInt != 1)) {
+                                errorMessage = "성별은 0(남성) 또는 1(여성)을 입력해주세요."
+                                showErrorDialog = true
+                                return@Button
+                            }
                             isLoading = true
                             scope.launch {
                                 try {
-                                    // Mock 모드 체크
                                     val response = if (RetrofitClient.USE_MOCK_MODE) {
                                         kotlinx.coroutines.delay(1000)
-                                        sentCode = "123456" // Mock 인증 코드
+                                        sentCode = 123456
                                         RetrofitClient.createMockResponse(
                                             success = true,
-                                            message = "회원가입 요청이 완료되었습니다. 이메일을 확인하여 인증코드를 확인해주세요"
+                                            message = "회원가입 요청이 완료되었습니다. 이메일을 확인하여 인증코드를 입력해주세요"
                                         )
                                     } else {
                                         RetrofitClient.apiService.signup(
@@ -633,7 +718,7 @@ fun SignupScreen(onBack: () -> Unit) {
                                                 nickname = nickname,
                                                 email = email,
                                                 birth_date = birthdate,
-                                                sex = gender.toIntOrNull() ?: 0
+                                                sex = genderInt
                                             )
                                         )
                                     }
@@ -642,29 +727,15 @@ fun SignupScreen(onBack: () -> Unit) {
                                     if (response.success) {
                                         showCodeInput = true
                                         remainingTime = 180
-                                        if (RetrofitClient.USE_MOCK_MODE) {
-                                            errorMessage = "테스트 모드: 인증코드는 123456 입니다"
-                                            showErrorDialog = true
-                                        }
+                                        showEmailSentDialog = true
                                     } else {
                                         errorMessage = response.message
                                         showErrorDialog = true
                                     }
-                                } catch (e: java.net.UnknownHostException) {
-                                    isLoading = false
-                                    errorMessage = "서버에 연결할 수 없습니다.\n네트워크 연결을 확인해주세요."
-                                    showErrorDialog = true
-                                    android.util.Log.e("SignupScreen", "Network error: ${e.message}")
-                                } catch (e: java.net.SocketTimeoutException) {
-                                    isLoading = false
-                                    errorMessage = "서버 응답 시간이 초과되었습니다."
-                                    showErrorDialog = true
-                                    android.util.Log.e("SignupScreen", "Timeout error: ${e.message}")
                                 } catch (e: Exception) {
                                     isLoading = false
-                                    errorMessage = "오류가 발생했습니다: ${e.message}"
+                                    errorMessage = "회원가입 요청에 실패했습니다: ${e.message}"
                                     showErrorDialog = true
-                                    android.util.Log.e("SignupScreen", "Error: ${e.message}", e)
                                 }
                             }
                         },
@@ -711,7 +782,8 @@ fun SignupScreen(onBack: () -> Unit) {
                                     Text("만료", color = Color.Red, fontWeight = FontWeight.Bold)
                                 }
                             },
-                            enabled = !isLoading
+                            enabled = !isLoading,
+                            placeholder = { Text("6자리 숫자") }
                         )
                         Button(
                             onClick = {
@@ -720,16 +792,21 @@ fun SignupScreen(onBack: () -> Unit) {
                                     showErrorDialog = true
                                     return@Button
                                 }
+                                val codeInt = verificationCode.toIntOrNull()
+                                if (codeInt == null) {
+                                    errorMessage = "인증코드는 숫자만 입력 가능합니다."
+                                    showErrorDialog = true
+                                    return@Button
+                                }
                                 isLoading = true
                                 scope.launch {
                                     try {
-                                        // Mock 모드 체크
                                         val response = if (RetrofitClient.USE_MOCK_MODE) {
                                             kotlinx.coroutines.delay(800)
-                                            if (verificationCode == sentCode) {
+                                            if (codeInt == sentCode) {
                                                 RetrofitClient.createMockResponse(
                                                     success = true,
-                                                    message = "회원가입이 완료되었습니다."
+                                                    message = "이메일 인증이 완료되었습니다."
                                                 )
                                             } else {
                                                 RetrofitClient.createMockResponse(
@@ -739,7 +816,8 @@ fun SignupScreen(onBack: () -> Unit) {
                                             }
                                         } else {
                                             RetrofitClient.apiService.verifyEmail(
-                                                EmailVerificationRequest(verificationCode)
+                                                EmailVerificationRequest(codeInt),
+                                                userId
                                             )
                                         }
 
@@ -747,25 +825,15 @@ fun SignupScreen(onBack: () -> Unit) {
                                         if (response.success && remainingTime > 0) {
                                             isEmailVerified = true
                                             remainingTime = 0
+                                            showSuccessDialog = true
                                         } else {
                                             errorMessage = response.message
                                             showErrorDialog = true
                                         }
-                                    } catch (e: java.net.UnknownHostException) {
-                                        isLoading = false
-                                        errorMessage = "서버에 연결할 수 없습니다.\n네트워크 연결을 확인해주세요."
-                                        showErrorDialog = true
-                                        android.util.Log.e("SignupScreen", "Network error: ${e.message}")
-                                    } catch (e: java.net.SocketTimeoutException) {
-                                        isLoading = false
-                                        errorMessage = "서버 응답 시간이 초과되었습니다."
-                                        showErrorDialog = true
-                                        android.util.Log.e("SignupScreen", "Timeout error: ${e.message}")
                                     } catch (e: Exception) {
                                         isLoading = false
                                         errorMessage = "인증 코드 확인에 실패했습니다: ${e.message}"
                                         showErrorDialog = true
-                                        android.util.Log.e("SignupScreen", "Error: ${e.message}", e)
                                     }
                                 }
                             },
@@ -812,16 +880,58 @@ fun SignupScreen(onBack: () -> Unit) {
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
-                    onClick = { showSuccessDialog = true },
+                    onClick = {
+                        if (isEmailVerified) {
+                            onBack()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
                     enabled = isIdChecked && isEmailVerified && !isLoading
                 ) {
-                    Text("가입하기", fontSize = 18.sp)
+                    Text("완료", fontSize = 18.sp)
                 }
             }
         }
+    }
+
+    if (showIdCheckSuccessDialog) {
+        AlertDialog(
+            onDismissRequest = { showIdCheckSuccessDialog = false },
+            title = { Text("아이디 중복 확인") },
+            text = { Text("사용 가능한 아이디입니다.") },
+            confirmButton = {
+                TextButton(onClick = { showIdCheckSuccessDialog = false }) {
+                    Text("확인")
+                }
+            }
+        )
+    }
+
+    if (showEmailSentDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmailSentDialog = false },
+            title = { Text("인증 코드 발송") },
+            text = {
+                Column {
+                    Text("이메일로 인증 코드가 발송되었습니다.")
+                    if (RetrofitClient.USE_MOCK_MODE) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "테스트 모드: 인증코드는 $sentCode 입니다",
+                            color = AccentOrange,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showEmailSentDialog = false }) {
+                    Text("확인")
+                }
+            }
+        )
     }
 
     if (showSuccessDialog) {
@@ -862,20 +972,18 @@ fun FindIdScreen(onBack: () -> Unit) {
     var showResultDialog by remember { mutableStateOf(false) }
     var isEmailVerified by remember { mutableStateOf(false) }
     var showCodeInput by remember { mutableStateOf(false) }
-    var sentCode by remember { mutableStateOf("") }
     var remainingTime by remember { mutableStateOf(0) }
     var foundId by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var showErrorDialog by remember { mutableStateOf(false) }
+    var showEmailSentDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(remainingTime) {
         if (remainingTime > 0) {
             kotlinx.coroutines.delay(1000L)
             remainingTime--
-        } else if (showCodeInput && !isEmailVerified) {
-            sentCode = ""
         }
     }
 
@@ -921,16 +1029,29 @@ fun FindIdScreen(onBack: () -> Unit) {
                 )
                 Button(
                     onClick = {
+                        if (email.isEmpty()) {
+                            errorMessage = "이메일을 입력해주세요."
+                            showErrorDialog = true
+                            return@Button
+                        }
                         isLoading = true
                         scope.launch {
                             try {
-                                val response = RetrofitClient.apiService.findId(
-                                    FindIdRequest(email)
-                                )
+                                val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                    kotlinx.coroutines.delay(1000)
+                                    RetrofitClient.createMockResponse(
+                                        success = true,
+                                        message = "인증 코드가 발송되었습니다."
+                                    )
+                                } else {
+                                    RetrofitClient.apiService.findId(FindIdRequest(email))
+                                }
+
                                 isLoading = false
                                 if (response.success) {
                                     showCodeInput = true
                                     remainingTime = 180
+                                    showEmailSentDialog = true
                                 } else {
                                     errorMessage = response.message
                                     showErrorDialog = true
@@ -983,16 +1104,39 @@ fun FindIdScreen(onBack: () -> Unit) {
                                 Text("만료", color = Color.Red, fontWeight = FontWeight.Bold)
                             }
                         },
-                        enabled = !isLoading
+                        enabled = !isLoading,
+                        placeholder = { Text("6자리 숫자") }
                     )
                     Button(
                         onClick = {
+                            if (verificationCode.isEmpty()) {
+                                errorMessage = "인증코드를 입력해주세요."
+                                showErrorDialog = true
+                                return@Button
+                            }
+                            val codeInt = verificationCode.toIntOrNull()
+                            if (codeInt == null) {
+                                errorMessage = "인증코드는 숫자만 입력 가능합니다."
+                                showErrorDialog = true
+                                return@Button
+                            }
                             isLoading = true
                             scope.launch {
                                 try {
-                                    val response = RetrofitClient.apiService.findIdVerify(
-                                        EmailVerificationRequest(verificationCode)
-                                    )
+                                    val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                        kotlinx.coroutines.delay(800)
+                                        RetrofitClient.createMockResponse(
+                                            success = true,
+                                            message = "아이디 확인 성공",
+                                            loginId = "us***23"
+                                        )
+                                    } else {
+                                        RetrofitClient.apiService.findIdVerify(
+                                            FindIdVerifyRequest(codeInt),
+                                            email
+                                        )
+                                    }
+
                                     isLoading = false
                                     if (response.success && remainingTime > 0) {
                                         isEmailVerified = true
@@ -1047,6 +1191,19 @@ fun FindIdScreen(onBack: () -> Unit) {
         }
     }
 
+    if (showEmailSentDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmailSentDialog = false },
+            title = { Text("인증 코드 발송") },
+            text = { Text("이메일로 인증 코드가 발송되었습니다.") },
+            confirmButton = {
+                TextButton(onClick = { showEmailSentDialog = false }) {
+                    Text("확인")
+                }
+            }
+        )
+    }
+
     if (showResultDialog) {
         AlertDialog(
             onDismissRequest = { showResultDialog = false },
@@ -1085,23 +1242,21 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
     var verificationCode by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var showSentDialog by remember { mutableStateOf(false) }
+    var showSuccessDialog by remember { mutableStateOf(false) }
     var isEmailVerified by remember { mutableStateOf(false) }
     var showCodeInput by remember { mutableStateOf(false) }
-    var sentCode by remember { mutableStateOf("") }
     var passwordError by remember { mutableStateOf("") }
     var remainingTime by remember { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var showErrorDialog by remember { mutableStateOf(false) }
+    var showEmailSentDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(remainingTime) {
         if (remainingTime > 0) {
             kotlinx.coroutines.delay(1000L)
             remainingTime--
-        } else if (showCodeInput && !isEmailVerified) {
-            sentCode = ""
         }
     }
 
@@ -1157,16 +1312,31 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                 )
                 Button(
                     onClick = {
+                        if (loginId.isEmpty() || email.isEmpty()) {
+                            errorMessage = "아이디와 이메일을 입력해주세요."
+                            showErrorDialog = true
+                            return@Button
+                        }
                         isLoading = true
                         scope.launch {
                             try {
-                                val response = RetrofitClient.apiService.requestPasswordReset(
-                                    PasswordChangeRequest(loginId, email)
-                                )
+                                val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                    kotlinx.coroutines.delay(1000)
+                                    RetrofitClient.createMockResponse(
+                                        success = true,
+                                        message = "인증 코드가 발송되었습니다."
+                                    )
+                                } else {
+                                    RetrofitClient.apiService.requestPasswordReset(
+                                        PasswordResetRequest(loginId, email)
+                                    )
+                                }
+
                                 isLoading = false
                                 if (response.success) {
                                     showCodeInput = true
                                     remainingTime = 180
+                                    showEmailSentDialog = true
                                 } else {
                                     errorMessage = response.message
                                     showErrorDialog = true
@@ -1219,13 +1389,52 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                                 Text("만료", color = Color.Red, fontWeight = FontWeight.Bold)
                             }
                         },
-                        enabled = !isLoading
+                        enabled = !isLoading,
+                        placeholder = { Text("6자리 숫자") }
                     )
                     Button(
                         onClick = {
-                            if (remainingTime > 0) {
-                                isEmailVerified = true
-                                remainingTime = 0
+                            if (verificationCode.isEmpty()) {
+                                errorMessage = "인증코드를 입력해주세요."
+                                showErrorDialog = true
+                                return@Button
+                            }
+                            val codeInt = verificationCode.toIntOrNull()
+                            if (codeInt == null) {
+                                errorMessage = "인증코드는 숫자만 입력 가능합니다."
+                                showErrorDialog = true
+                                return@Button
+                            }
+                            isLoading = true
+                            scope.launch {
+                                try {
+                                    val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                        kotlinx.coroutines.delay(800)
+                                        RetrofitClient.createMockResponse(
+                                            success = true,
+                                            message = "이메일 인증이 완료되었습니다."
+                                        )
+                                    } else {
+                                        RetrofitClient.apiService.verifyPasswordResetEmail(
+                                            PasswordResetVerifyRequest(codeInt),
+                                            loginId,
+                                            email
+                                        )
+                                    }
+
+                                    isLoading = false
+                                    if (response.success && remainingTime > 0) {
+                                        isEmailVerified = true
+                                        remainingTime = 0
+                                    } else {
+                                        errorMessage = response.message
+                                        showErrorDialog = true
+                                    }
+                                } catch (e: Exception) {
+                                    isLoading = false
+                                    errorMessage = "인증 코드 확인에 실패했습니다."
+                                    showErrorDialog = true
+                                }
                             }
                         },
                         modifier = Modifier.height(56.dp),
@@ -1234,7 +1443,15 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                         ),
                         enabled = remainingTime > 0 && !isLoading
                     ) {
-                        Text("확인")
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("확인")
+                        }
                     }
                 }
             }
@@ -1310,12 +1527,23 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                         isLoading = true
                         scope.launch {
                             try {
-                                val response = RetrofitClient.apiService.confirmPasswordReset(
-                                    PasswordConfirmRequest(newPassword, confirmPassword)
-                                )
+                                val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                    kotlinx.coroutines.delay(1000)
+                                    RetrofitClient.createMockResponse(
+                                        success = true,
+                                        message = "비밀번호가 성공적으로 변경되었습니다."
+                                    )
+                                } else {
+                                    RetrofitClient.apiService.confirmPasswordReset(
+                                        PasswordResetConfirmRequest(newPassword, confirmPassword),
+                                        loginId,
+                                        email
+                                    )
+                                }
+
                                 isLoading = false
                                 if (response.success) {
-                                    showSentDialog = true
+                                    showSuccessDialog = true
                                 } else {
                                     errorMessage = response.message
                                     showErrorDialog = true
@@ -1345,14 +1573,27 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
         }
     }
 
-    if (showSentDialog) {
+    if (showEmailSentDialog) {
         AlertDialog(
-            onDismissRequest = { showSentDialog = false },
+            onDismissRequest = { showEmailSentDialog = false },
+            title = { Text("인증 코드 발송") },
+            text = { Text("이메일로 인증 코드가 발송되었습니다.") },
+            confirmButton = {
+                TextButton(onClick = { showEmailSentDialog = false }) {
+                    Text("확인")
+                }
+            }
+        )
+    }
+
+    if (showSuccessDialog) {
+        AlertDialog(
+            onDismissRequest = { showSuccessDialog = false },
             title = { Text("비밀번호 변경 완료") },
             text = { Text("비밀번호가 성공적으로 변경되었습니다.") },
             confirmButton = {
                 TextButton(onClick = {
-                    showSentDialog = false
+                    showSuccessDialog = false
                     onBack()
                 }) {
                     Text("확인")
@@ -1577,7 +1818,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text("✅ 앱 접속하기 +10P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
                     Text("⬜ 임의 운동 2회 완료 +30P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
-                    Text("⬜ 서서하는 운동 1회 하기 +20P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
+                    Text("⬜ 선 자세 운동 1회 하기 +20P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
         }
@@ -1587,142 +1828,155 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
 @Composable
 fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> Unit) {
     var expandedCategory by remember { mutableStateOf<String?>(null) }
+    var exerciseList by remember { mutableStateOf<List<ExerciseData>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
 
-    val exercises = mapOf(
-        "서서" to listOf(
-            ExerciseItem("스쿼트", false, 0),
-            ExerciseItem("런지", false, 0),
-            ExerciseItem("스탠딩 크런치", true, 100)
-        ),
-        "앉아서" to listOf(
-            ExerciseItem("시티드 트위스트", false, 0),
-            ExerciseItem("레그 레이즈", true, 150),
-            ExerciseItem("힙 리프트", false, 0)
-        ),
-        "누워서" to listOf(
-            ExerciseItem("푸시업", false, 0),
-            ExerciseItem("플랭크", true, 200),
-            ExerciseItem("레그 레이즈", false, 0)
-        )
-    )
+    LaunchedEffect(Unit) {
+        scope.launch {
+            try {
+                val response = if (RetrofitClient.USE_MOCK_MODE) {
+                    kotlinx.coroutines.delay(500)
+                    RetrofitClient.createMockExerciseList()
+                } else {
+                    val token = RetrofitClient.accessToken ?: ""
+                    RetrofitClient.apiService.getExercises("Bearer $token")
+                }
+
+                if (response.success) {
+                    exerciseList = response.exercises
+                }
+                isLoading = false
+            } catch (e: Exception) {
+                isLoading = false
+            }
+        }
+    }
+
+    val exercisesByCategory = exerciseList.groupBy { it.category }
 
     val categoryEmojis = mapOf(
-        "서서" to "🧍",
-        "앉아서" to "🪑",
-        "누워서" to "🛏️"
+        "선 자세" to "🧍",
+        "엎드린 자세" to "🤸",
+        "누운 자세" to "🛏️"
     )
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LightGray)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        exercises.forEach { (category, exerciseList) ->
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    expandedCategory = if (expandedCategory == category) null else category
-                                }
-                                .background(
-                                    when(category) {
-                                        "서서" -> AccentOrange.copy(alpha = 0.15f)
-                                        "앉아서" -> AccentGreen.copy(alpha = 0.15f)
-                                        else -> PrimaryBlue.copy(alpha = 0.15f)
-                                    }
-                                )
-                                .padding(20.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+    val categoryColors = mapOf(
+        "선 자세" to AccentOrange,
+        "엎드린 자세" to AccentGreen,
+        "누운 자세" to PrimaryBlue
+    )
+
+    if (isLoading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LightGray)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            exercisesByCategory.forEach { (category, exercises) ->
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        )
+                    ) {
+                        Column {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    categoryEmojis[category] ?: "",
-                                    fontSize = 32.sp
-                                )
-                                Text(
-                                    category,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = when(category) {
-                                        "서서" -> AccentOrange
-                                        "앉아서" -> AccentGreen
-                                        else -> PrimaryBlue
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        expandedCategory = if (expandedCategory == category) null else category
                                     }
+                                    .background(
+                                        categoryColors[category]?.copy(alpha = 0.15f) ?: Color.Gray.copy(alpha = 0.15f)
+                                    )
+                                    .padding(20.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        categoryEmojis[category] ?: "",
+                                        fontSize = 32.sp
+                                    )
+                                    Text(
+                                        category,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = categoryColors[category] ?: Color.Gray
+                                    )
+                                }
+                                Text(
+                                    if (expandedCategory == category) "▲" else "▼",
+                                    fontSize = 18.sp,
+                                    color = Color.Gray
                                 )
                             }
-                            Text(
-                                if (expandedCategory == category) "▲" else "▼",
-                                fontSize = 18.sp,
-                                color = Color.Gray
-                            )
-                        }
 
-                        if (expandedCategory == category) {
-                            LazyRow(
-                                modifier = Modifier.padding(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                items(exerciseList) { exercise ->
-                                    Card(
-                                        onClick = {
-                                            if (exercise.locked) {
-                                                onTabSelected(2)
-                                            } else {
-                                                onExerciseClick(exercise.name)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .width(140.dp)
-                                            .height(120.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (exercise.locked)
-                                                Color.Gray.copy(alpha = 0.3f)
-                                            else
-                                                when(category) {
-                                                    "서서" -> AccentOrange.copy(alpha = 0.2f)
-                                                    "앉아서" -> AccentGreen.copy(alpha = 0.2f)
-                                                    else -> PrimaryBlue.copy(alpha = 0.2f)
+                            if (expandedCategory == category) {
+                                LazyRow(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(exercises) { exercise ->
+                                        Card(
+                                            onClick = {
+                                                if (exercise.is_locked) {
+                                                    onTabSelected(2)
+                                                } else {
+                                                    onExerciseClick(exercise.name)
                                                 }
-                                        )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
+                                            },
+                                            modifier = Modifier
+                                                .width(140.dp)
+                                                .height(120.dp),
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (exercise.is_locked)
+                                                    Color.Gray.copy(alpha = 0.3f)
+                                                else
+                                                    categoryColors[category]?.copy(alpha = 0.2f) ?: Color.Gray.copy(alpha = 0.2f)
+                                            )
                                         ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                if (exercise.locked) {
-                                                    Text("🔒", fontSize = 36.sp)
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    if (exercise.is_locked) {
+                                                        Text("🔒", fontSize = 36.sp)
+                                                        Text(
+                                                            "${exercise.unlock_cost}P",
+                                                            fontSize = 16.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = AccentOrange
+                                                        )
+                                                    }
                                                     Text(
-                                                        "${exercise.cost}P",
-                                                        fontSize = 16.sp,
+                                                        exercise.name,
+                                                        fontSize = 14.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = AccentOrange
+                                                        color = if (exercise.is_locked) Color.Gray else Color.Black,
+                                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                                     )
                                                 }
-                                                Text(
-                                                    exercise.name,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (exercise.locked) Color.Gray else Color.Black
-                                                )
                                             }
                                         }
                                     }
@@ -1735,6 +1989,7 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
         }
     }
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CompetitionVideoSelectScreen(
@@ -1745,12 +2000,12 @@ fun CompetitionVideoSelectScreen(
     var selectedRecordIndex by remember { mutableStateOf<Int?>(null) }
 
     val myVideoRecords = listOf(
-        ExerciseRecord("서서", "스쿼트", 30, "15분", 85, "2024.12.10 14:30", hasVideo = true),
-        ExerciseRecord("서서", "스쿼트", 28, "14분", 82, "2024.12.08 16:20", hasVideo = true),
-        ExerciseRecord("서서", "스쿼트", 35, "16분", 88, "2024.12.05 10:15", hasVideo = true),
-        ExerciseRecord("서서", "런지", 25, "12분", 88, "2024.12.09 10:20", hasVideo = true),
-        ExerciseRecord("누워서", "플랭크", 15, "8분", 95, "2024.12.07 09:15", hasVideo = true),
-        ExerciseRecord("누워서", "플랭크", 18, "9분", 92, "2024.12.03 14:30", hasVideo = true)
+        ExerciseRecord("선 자세", "스탠딩 니업", 30, "15분", 85, "2024.12.10 14:30", hasVideo = true),
+        ExerciseRecord("선 자세", "굿모닝", 28, "14분", 82, "2024.12.08 16:20", hasVideo = true),
+        ExerciseRecord("엎드린 자세", "푸시업", 35, "16분", 88, "2024.12.05 10:15", hasVideo = true),
+        ExerciseRecord("누운 자세", "크런치", 25, "12분", 88, "2024.12.09 10:20", hasVideo = true),
+        ExerciseRecord("누운 자세", "힙쓰러스트", 15, "8분", 95, "2024.12.07 09:15", hasVideo = true),
+        ExerciseRecord("선 자세", "크로스 런지", 18, "9분", 92, "2024.12.03 14:30", hasVideo = true)
     ).filter { it.name == exerciseName }
 
     Scaffold(
@@ -1934,23 +2189,40 @@ fun CompetitionVideoSelectScreen(
     }
 }
 
-
 @Composable
 fun MileageTab(onExerciseClick: (String) -> Unit) {
     var showHistoryDialog by remember { mutableStateOf(false) }
     var showUnlockDialog by remember { mutableStateOf(false) }
     var selectedExercise by remember { mutableStateOf("") }
+    var exerciseList by remember { mutableStateOf<List<ExerciseData>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
 
-    val lockedExercises = listOf(
-        ExerciseItem("스탠딩 크런치", true, 100),
-        ExerciseItem("레그 레이즈", true, 150),
-        ExerciseItem("플랭크", true, 200)
-    )
+    LaunchedEffect(Unit) {
+        scope.launch {
+            try {
+                val response = if (RetrofitClient.USE_MOCK_MODE) {
+                    kotlinx.coroutines.delay(500)
+                    RetrofitClient.createMockExerciseList()
+                } else {
+                    val token = RetrofitClient.accessToken ?: ""
+                    RetrofitClient.apiService.getExercises("Bearer $token")
+                }
+
+                if (response.success) {
+                    exerciseList = response.exercises.filter { it.is_locked }
+                }
+                isLoading = false
+            } catch (e: Exception) {
+                isLoading = false
+            }
+        }
+    }
 
     val mileageHistoryList = listOf(
         MileageHistory("2024.12.01", 50, "획득", "운동 완료"),
         MileageHistory("2024.12.03", 50, "획득", "운동 완료"),
-        MileageHistory("2024.12.05", -100, "사용", "스탠딩 크런치 해금"),
+        MileageHistory("2024.12.05", -100, "사용", "Y - Exercise 해금"),
         MileageHistory("2024.12.07", 30, "획득", "일일 퀘스트 완료")
     )
 
@@ -1989,34 +2261,43 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
 
         Text("해금 가능한 운동", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 16.dp))
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(lockedExercises) { exercise ->
-                Card(
-                    onClick = {
-                        selectedExercise = exercise.name
-                        showUnlockDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        if (isLoading) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(exerciseList) { exercise ->
+                    Card(
+                        onClick = {
+                            selectedExercise = exercise.name
+                            showUnlockDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        )
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🔒", fontSize = 28.sp, modifier = Modifier.padding(end = 12.dp))
-                            Text(exercise.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("🔒", fontSize = 28.sp, modifier = Modifier.padding(end = 12.dp))
+                                Text(exercise.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text("${exercise.unlock_cost}P", fontSize = 20.sp, color = AccentOrange, fontWeight = FontWeight.Bold)
                         }
-                        Text("${exercise.cost}P", fontSize = 20.sp, color = AccentOrange, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -2118,12 +2399,14 @@ fun RecordTab() {
     var selectedVideoRecord by remember { mutableStateOf<ExerciseRecord?>(null) }
 
     val sampleRecords = listOf(
-        ExerciseRecord("서서", "스쿼트", 30, "15분", 85, "2024.12.10 14:30", hasVideo = true),
-        ExerciseRecord("누워서", "푸시업", 20, "10분", 90, "2024.12.10 15:00", hasVideo = false),
-        ExerciseRecord("서서", "런지", 25, "12분", 88, "2024.12.09 10:20", hasVideo = true),
-        ExerciseRecord("앉아서", "시티드 트위스트", 40, "18분", 82, "2024.12.08 16:45", hasVideo = false),
-        ExerciseRecord("누워서", "플랭크", 15, "8분", 95, "2024.12.07 09:15", hasVideo = true)
+        ExerciseRecord("선 자세", "스탠딩 니업", 30, "15분", 85, "2024.12.10 14:30", hasVideo = true),
+        ExerciseRecord("엎드린 자세", "푸시업", 20, "10분", 90, "2024.12.10 15:00", hasVideo = false),
+        ExerciseRecord("선 자세", "굿모닝", 25, "12분", 88, "2024.12.09 10:20", hasVideo = true),
+        ExerciseRecord("누운 자세", "크런치", 40, "18분", 82, "2024.12.08 16:45", hasVideo = false),
+        ExerciseRecord("누운 자세", "힙쓰러스트", 15, "8분", 95, "2024.12.07 09:15", hasVideo = true)
     )
+
+    val exerciseNames = listOf("전체", "스탠딩 니업", "푸시업", "굿모닝")
 
     Column(
         modifier = Modifier
@@ -2171,7 +2454,7 @@ fun RecordTab() {
                             .padding(bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf("전체", "스쿼트", "푸시업", "런지").forEach { exercise ->
+                        exerciseNames.forEach { exercise ->
                             Button(
                                 onClick = { selectedExercise = exercise },
                                 modifier = Modifier.weight(1f),
@@ -2774,15 +3057,27 @@ fun ProfileTab(onLogout: () -> Unit) {
                         isLoading = true
                         scope.launch {
                             try {
-                                val response = RetrofitClient.apiService.logout()
+                                val token = RetrofitClient.accessToken ?: ""
+                                val response = if (RetrofitClient.USE_MOCK_MODE) {
+                                    kotlinx.coroutines.delay(500)
+                                    RetrofitClient.createMockResponse(
+                                        success = true,
+                                        message = "로그아웃 성공"
+                                    )
+                                } else {
+                                    RetrofitClient.apiService.logout("Bearer $token")
+                                }
+
                                 isLoading = false
                                 showLogoutDialog = false
                                 if (response.success) {
+                                    RetrofitClient.accessToken = null
                                     showLogoutSuccessDialog = true
                                 }
                             } catch (e: Exception) {
                                 isLoading = false
                                 showLogoutDialog = false
+                                RetrofitClient.accessToken = null
                                 showLogoutSuccessDialog = true
                             }
                         }
@@ -2866,8 +3161,8 @@ fun ProfileTab(onLogout: () -> Unit) {
     }
 
     if (showGuideDialog) {
-        var dontShowAgain by remember { mutableStateOf(false) }
-        val pagerState = rememberPagerState(pageCount = { 3 })
+        var currentPage by remember { mutableStateOf(0) }
+        val totalPages = 3
 
         AlertDialog(
             onDismissRequest = { showGuideDialog = false },
@@ -2876,61 +3171,86 @@ fun ProfileTab(onLogout: () -> Unit) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    HorizontalPager(
-                        state = pagerState,
+                    // 가이드 내용
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(300.dp)
-                    ) { page ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = when(page) {
-                                    0 -> PrimaryBlue.copy(alpha = 0.1f)
-                                    1 -> AccentGreen.copy(alpha = 0.1f)
-                                    else -> AccentOrange.copy(alpha = 0.1f)
-                                }
-                            )
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = when(page) {
-                                        0 -> "가이드 페이지 1\n\n앱 사용법을 \n안내합니다"
-                                        1 -> "가이드 페이지 2\n\n운동 방법을\n설명합니다"
-                                        else -> "가이드 페이지 3\n\n마일리지 사용법"
-                                    },
-                                    fontSize = 18.sp,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
+                            .padding(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = when(currentPage) {
+                                0 -> PrimaryBlue.copy(alpha = 0.1f)
+                                1 -> AccentGreen.copy(alpha = 0.1f)
+                                else -> AccentOrange.copy(alpha = 0.1f)
                             }
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = when(currentPage) {
+                                    0 -> "가이드 페이지 1\n\n앱 사용법을 \n안내합니다"
+                                    1 -> "가이드 페이지 2\n\n운동 방법을\n설명합니다"
+                                    else -> "가이드 페이지 3\n\n마일리지 사용법"
+                                },
+                                fontSize = 18.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
                         }
                     }
 
+                    // 페이지 인디케이터
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp),
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        repeat(3) { index ->
+                        repeat(totalPages) { index ->
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .padding(horizontal = 4.dp)
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(
-                                        if (pagerState.currentPage == index) PrimaryBlue
+                                        if (currentPage == index) PrimaryBlue
                                         else Color.Gray.copy(alpha = 0.3f)
                                     )
                             )
                         }
                     }
 
+                    // 이전/다음 버튼
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(
+                            onClick = { if (currentPage > 0) currentPage-- },
+                            enabled = currentPage > 0
+                        ) {
+                            Text("◀ 이전")
+                        }
+
+                        Text(
+                            "${currentPage + 1} / $totalPages",
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+
+                        TextButton(
+                            onClick = { if (currentPage < totalPages - 1) currentPage++ },
+                            enabled = currentPage < totalPages - 1
+                        ) {
+                            Text("다음 ▶")
+                        }
+                    }
+
+                    // 다시 보지 않기 체크박스
+                    var dontShowAgain by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2952,7 +3272,6 @@ fun ProfileTab(onLogout: () -> Unit) {
             }
         )
     }
-
     if (showInquiryDialog) {
         AlertDialog(
             onDismissRequest = { showInquiryDialog = false },
@@ -3078,12 +3397,7 @@ fun ExerciseDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = when(exerciseName) {
-                                "스쿼트" -> "🏋️"
-                                "푸시업" -> "💪"
-                                "플랭크" -> "🦵"
-                                else -> "🏃"
-                            },
+                            text = "🏋️",
                             fontSize = 80.sp
                         )
                         Text(
@@ -3112,51 +3426,20 @@ fun ExerciseDetailScreen(
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    val description = when(exerciseName) {
-                        "스쿼트" -> """
-                            스쿼트는 하체 근력을 강화하는 대표적인 운동입니다.
-                            
-                            ✓ 주요 효과:
-                            - 대퇴사두근, 햄스트링 강화
-                            - 코어 근육 발달
-                            - 균형 감각 향상
-                            
-                            ✓ 운동 방법:
-                            1. 어깨 너비로 발을 벌립니다
-                            2. 엉덩이를 뒤로 빼며 무릎을 구부립니다
-                            3. 허벅지가 바닥과 평행할 때까지 내려갑니다
-                            4. 천천히 일어섭니다
-                        """.trimIndent()
-                        "푸시업" -> """
-                            푸시업은 상체 근력을 키우는 기본 운동입니다.
-                            
-                            ✓ 주요 효과:
-                            - 가슴, 어깨, 삼두근 강화
-                            - 코어 안정성 향상
-                            - 상체 균형 발달
-                            
-                            ✓ 운동 방법:
-                            1. 플랭크 자세로 시작합니다
-                            2. 팔꿈치를 구부려 몸을 낮춥니다
-                            3. 가슴이 바닥에 닿을 듯 내려갑니다
-                            4. 팔을 펴며 올라옵니다
-                        """.trimIndent()
-                        "플랭크" -> """
-                            플랭크는 코어 근력을 키우는 운동입니다.
-                            
-                            ✓ 주요 효과:
-                            - 복근, 허리 근육 강화
-                            - 자세 교정
-                            - 코어 안정성 향상
-                            
-                            ✓ 운동 방법:
-                            1. 팔꿈치로 바닥을 지탱합니다
-                            2. 몸을 일직선으로 유지합니다
-                            3. 복부에 힘을 줍니다
-                            4. 자세를 유지합니다
-                        """.trimIndent()
-                        else -> "운동 설명이 없습니다."
-                    }
+                    val description = """
+                        $exerciseName 은(는) 효과적인 운동입니다.
+                        
+                        ✓ 주요 효과:
+                        - 근력 강화
+                        - 체력 향상
+                        - 자세 교정
+                        
+                        ✓ 운동 방법:
+                        1. 올바른 자세로 준비합니다
+                        2. 천천히 동작을 수행합니다
+                        3. 호흡을 유지합니다
+                        4. 반복합니다
+                    """.trimIndent()
 
                     Text(
                         text = description,
@@ -3542,31 +3825,6 @@ fun PreviewStartScreen() {
 
 @Preview(showBackground = true)
 @Composable
-fun PreviewStartScreenLoginFail() {
-    MaterialTheme {
-        var showLoginFailDialog by remember { mutableStateOf(true) }
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            StartScreen(onLogin = {}, onSignup = {}, onFindId = {}, onChangePassword = {})
-
-            if (showLoginFailDialog) {
-                AlertDialog(
-                    onDismissRequest = { showLoginFailDialog = false },
-                    title = { Text("로그인 실패") },
-                    text = { Text("아이디 또는 비밀번호를 확인해주세요.") },
-                    confirmButton = {
-                        TextButton(onClick = { showLoginFailDialog = false }) {
-                            Text("확인")
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
 fun PreviewSignupScreen() {
     MaterialTheme {
         SignupScreen(onBack = {})
@@ -3659,7 +3917,7 @@ fun PreviewProfileTab() {
 fun PreviewExerciseDetailScreen() {
     MaterialTheme {
         ExerciseDetailScreen(
-            exerciseName = "스쿼트",
+            exerciseName = "스탠딩 니업",
             onBack = {},
             onModeSelected = {}
         )
@@ -3671,7 +3929,7 @@ fun PreviewExerciseDetailScreen() {
 fun PreviewCompetitionVideoSelectScreen() {
     MaterialTheme {
         CompetitionVideoSelectScreen(
-            exerciseName = "스쿼트",
+            exerciseName = "스탠딩 니업",
             onBack = {},
             onVideoSelected = {}
         )
