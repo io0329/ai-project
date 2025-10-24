@@ -1,5 +1,173 @@
 package com.ato.aiproject.admin.service;
 
-// 관리자의 사용자 관리 로직
+import com.ato.aiproject.admin.dto.AdminUpdateUserRequestDto;
+import com.ato.aiproject.admin.dto.AdminUpdateUserResponseDto;
+import com.ato.aiproject.admin.dto.AdminUserDetailDto;
+import com.ato.aiproject.admin.dto.AdminUserItemDto;
+import com.ato.aiproject.admin.dto.AdminUsersResponseDto;
+import com.ato.aiproject.core.entity.User;
+import com.ato.aiproject.core.jwt.JwtUtil;
+import com.ato.aiproject.core.repository.AdminRepository;
+import com.ato.aiproject.core.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.stream.Collectors;
 
+@Service
+@RequiredArgsConstructor
+public class AdminUserService {
+    
+    private final UserRepository userRepository;
+    private final AdminRepository adminRepository;
+    private final JwtUtil jwtUtil;
+    
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    
+    /**
+     * 전체 사용자 목록 조회
+     * @param token JWT 토큰 (관리자)
+     * @param page 페이지 번호 (Optional, null이면 전체 조회)
+     * @return 사용자 목록
+     */
+    @Transactional(readOnly = true)
+    public AdminUsersResponseDto getAllUsers(String token, Integer page) {
+        // 1. JWT 토큰 검증 및 관리자 확인
+        String loginId = jwtUtil.getLoginIdFromToken(token);
+        adminRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("관리자 권한이 필요합니다"));
+        
+        // 2. 사용자 목록 조회
+        List<User> users;
+        if (page == null) {
+            // 전체 조회 (created_at 내림차순)
+            users = userRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
+        } else {
+            // 페이징 조회 (20개씩, created_at 내림차순)
+            Pageable pageable = PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+            Page<User> userPage = userRepository.findAll(pageable);
+            users = userPage.getContent();
+        }
+        
+        // 3. DTO 변환
+        List<AdminUserItemDto> userItems = users.stream()
+                .map(user -> AdminUserItemDto.builder()
+                        .user_id(user.getId())
+                        .login_id(user.getLoginId())
+                        .nickname(user.getNickname())
+                        .created_at(user.getCreatedAt().format(DATE_TIME_FORMATTER))
+                        .build())
+                .collect(Collectors.toList());
+        
+        return AdminUsersResponseDto.builder()
+                .users(userItems)
+                .build();
+    }
+    
+    /**
+     * 특정 사용자 상세 정보 조회
+     * @param token JWT 토큰 (관리자)
+     * @param userId 조회할 사용자 ID
+     * @return 사용자 상세 정보
+     */
+    @Transactional(readOnly = true)
+    public AdminUserDetailDto getUserDetail(String token, Long userId) {
+        // 1. JWT 토큰 검증 및 관리자 확인
+        String loginId = jwtUtil.getLoginIdFromToken(token);
+        adminRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("관리자 권한이 필요합니다"));
+        
+        // 2. 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
+        
+        // 3. DTO 변환
+        return AdminUserDetailDto.builder()
+                .user_id(user.getId())
+                .login_id(user.getLoginId())
+                .nickname(user.getNickname())
+                .email(user.getEmail())
+                .birth_date(user.getBirthDate() != null ? user.getBirthDate().toString() : null)
+                .sex(user.getSex())
+                .balance_mileage(user.getBalanceMileage())
+                .created_at(user.getCreatedAt().format(DATE_TIME_FORMATTER))
+                .updated_at(user.getUpdatedAt().format(DATE_TIME_FORMATTER))
+                .build();
+    }
+    
+    /**
+     * 사용자 정보 수정 (관리자)
+     * @param token JWT 토큰 (관리자)
+     * @param userId 수정할 사용자 ID
+     * @param dto 수정할 정보
+     * @return 수정된 사용자 정보
+     */
+    @Transactional
+    public AdminUpdateUserResponseDto updateUser(String token, Long userId, AdminUpdateUserRequestDto dto) {
+        // 1. JWT 토큰 검증 및 관리자 확인
+        String loginId = jwtUtil.getLoginIdFromToken(token);
+        adminRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("관리자 권한이 필요합니다"));
+        
+        // 2. 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
+        
+        // 3. 닉네임 수정 (Optional)
+        if (dto.getNickname() != null && !dto.getNickname().trim().isEmpty()) {
+            user.setNickname(dto.getNickname());
+        }
+        
+        // 4. 역할/정지 상태 수정
+        if (dto.getRole() != null) {
+            // role: true=사용(1), false=정지(0)
+            user.setRole(dto.getRole() ? 1 : 0);
+        }
+        
+        // 5. 마일리지 잔액 수정 (Optional)
+        if (dto.getBalance_mileage() != null) {
+            if (dto.getBalance_mileage() < 0) {
+                throw new RuntimeException("마일리지는 0 이상이어야 합니다");
+            }
+            user.setBalanceMileage(dto.getBalance_mileage());
+        }
+        
+        // 6. 변경사항 저장
+        userRepository.save(user);
+        
+        // 7. 응답 DTO 생성
+        return AdminUpdateUserResponseDto.builder()
+                .id(user.getId())
+                .login_id(user.getLoginId())
+                .nickname(user.getNickname())
+                .balance_mileage(user.getBalanceMileage())
+                .build();
+    }
+    
+    /**
+     * 사용자 계정 삭제 (관리자)
+     * @param token JWT 토큰 (관리자)
+     * @param userId 삭제할 사용자 ID
+     */
+    @Transactional
+    public void deleteUser(String token, Long userId) {
+        // 1. JWT 토큰 검증 및 관리자 확인
+        String loginId = jwtUtil.getLoginIdFromToken(token);
+        adminRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("관리자 권한이 필요합니다"));
+        
+        // 2. 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
+        
+        // 3. 사용자 삭제 (연관된 데이터는 ON DELETE CASCADE로 자동 삭제됨)
+        userRepository.delete(user);
+    }
+}
