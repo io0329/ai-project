@@ -2,6 +2,8 @@ package com.ato.aiproject.user.controller;
 
 import com.ato.aiproject.core.dto.ApiResponse;
 import com.ato.aiproject.user.dto.ChangePasswordRequestDto;
+import com.ato.aiproject.user.dto.UpdateUserInfoRequestDto;
+import com.ato.aiproject.user.dto.UpdateUserInfoResponseDto;
 import com.ato.aiproject.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +56,35 @@ public class UserController {
             
             return ResponseEntity.ok(
                 ApiResponse.success("회원 탈퇴가 정상적으로 처리되었습니다. 이용해주셔서 감사합니다.")
+            );
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse.error(400, e.getMessage())
+            );
+        }
+    }
+    
+    /**
+     * PUT /api/users/me
+     * 회원 정보 수정
+     */
+    @PutMapping("/me")
+    public ResponseEntity<ApiResponse<UpdateUserInfoResponseDto>> updateUserInfo(
+            @RequestHeader("Authorization") String authHeader,
+            @RequestBody UpdateUserInfoRequestDto dto) {
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            UpdateUserInfoResponseDto response = userService.updateUserInfo(
+                token, 
+                dto.getNickname(), 
+                dto.getBirth_date(), 
+                dto.getSex()
+            );
+            
+            return ResponseEntity.ok(
+                ApiResponse.success("회원 정보가 성공적으로 수정되었습니다.", response)
             );
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
