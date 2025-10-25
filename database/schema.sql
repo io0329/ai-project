@@ -6,8 +6,8 @@
 -- datetime : 2025-10-19 14:21:00
 -- descrpition : 데이터베이스 생성자
 -- =========================================================
--- CREATE DATABASE `ato-gachon`;
--- USE `ato-gachon`;
+CREATE DATABASE `db25207`;
+USE `db25207`;
 
 
 -- =========================================================
@@ -231,5 +231,6 @@ CREATE TABLE IF NOT EXISTS `password_reset_codes` (
     INDEX `idx_password_reset_code` (`code_hash`),
     INDEX `idx_password_reset_expired` (`expired_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 
 
