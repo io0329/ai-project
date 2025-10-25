@@ -1,0 +1,220 @@
+export const DASHBOARD_MOCK = {
+  total_users: 1502,
+  new_signups_today: 12,
+  pending_inquiries: 4,
+  total_exercises_served: 20,
+};
+
+export const MEMBER_LIST_MOCK = [
+  {
+    user_id: 1001,
+    login_id: "user_fit_001",
+    nickname: "운동매니아1",
+    email: "user01@g.com",
+    birth_date: "1990-05-15",
+    sex: 0,
+    balance_mileage: 12500,
+    created_at: "2025-10-01 10:00:00",
+    updated_at: "2025-10-05 14:20:00",
+    role: "일반",
+    status: "정상",
+  },
+  {
+    user_id: 1002,
+    login_id: "pro_trainer",
+    nickname: "프로트레이너",
+    email: "trainer@g.com",
+    birth_date: "1988-11-20",
+    sex: 1,
+    balance_mileage: 2500,
+    created_at: "2025-10-01 10:00:02",
+    updated_at: "2025-10-05 14:20:00",
+    role: "일반",
+    status: "정상",
+  },
+  {
+    user_id: 1003,
+    login_id: "sleep_user",
+    nickname: "휴면계정",
+    email: "sleep@g.com",
+    birth_date: "1995-09-01",
+    sex: 0,
+    balance_mileage: 0,
+    created_at: "2025-09-01 12:00:00",
+    updated_at: "2025-10-05 14:20:00",
+    role: "일반",
+    status: "휴면",
+  },
+  {
+    user_id: 1004,
+    login_id: "banned_user",
+    nickname: "문제사용자",
+    email: "banned@g.com",
+    birth_date: "2000-01-01",
+    sex: 1,
+    balance_mileage: 500,
+    created_at: "2025-10-08 10:00:00",
+    updated_at: "2025-10-05 14:20:00",
+    role: "영구정지",
+    status: "정지",
+  },
+];
+
+export const EXERCISE_LIST_MOCK = [
+  {
+    exercise_id: 1,
+    name: "스쿼트",
+    category: "서서",
+    price_mileage: 0,
+    ai_model_id: 15,
+    ai_model_version: "v1.1.0",
+    status: "사용 중",
+    description:
+      "대표적인 하체 운동으로 허벅지, 엉덩이 근육 강화에 효과적입니다.",
+    sample_video_url: "https://youtube.com/squat_sample",
+  },
+  {
+    exercise_id: 2,
+    name: "플랭크",
+    category: "엎드린",
+    price_mileage: 0,
+    ai_model_id: 16,
+    ai_model_version: "v1.0.0",
+    status: "사용 중",
+    description: "코어 근육을 단련하는 대표적인 운동입니다.",
+    sample_video_url: "https://youtube.com/plank_sample",
+  },
+  {
+    exercise_id: 3,
+    name: "크로스 런지",
+    category: "서서",
+    price_mileage: 1000,
+    ai_model_id: 18,
+    ai_model_version: "v1.0.0",
+    status: "사용 중",
+    description:
+      "다리를 교차하며 진행하는 런지 변형 운동으로, 엉덩이 바깥쪽 근육과 균형 감각 발달에 도움을 줍니다.",
+    sample_video_url: "https://youtube.com/crosslunge_sample",
+  },
+  {
+    exercise_id: 4,
+    name: "Y-Exercise",
+    category: "서서",
+    price_mileage: 5000,
+    ai_model_id: 19,
+    ai_model_version: "v0.9.0",
+    status: "대기",
+    description: "어깨와 등 근육을 강화하는 운동입니다.",
+    sample_video_url: "https://youtube.com/yexercise_sample",
+  },
+];
+
+export const INQUIRY_LIST_MOCK = [
+  {
+    inquiry_id: 25,
+    title: "자세 분석 센서 오류 문의",
+    category: "REPORT",
+    user_nickname: "운동매니아1",
+    created_at: "2025-10-05 11:20:00",
+    status: "답변 완료",
+    content:
+      "스쿼트 자세 분석 시 왼쪽 무릎 각도가 이상하게 측정됩니다. 영상 확인 부탁드립니다.",
+    reply: {
+      admin_name: "김선호 (AI팀)",
+      replied_content:
+        "안녕하세요. AI팀입니다. 해당 문제 확인 후, v2.1 모델에서 개선하도록 하겠습니다. 불편을 드려 죄송합니다.",
+      replied_at: "2025-10-06 09:00:00",
+    },
+  },
+  {
+    inquiry_id: 26,
+    title: "마일리지 사용법 질문",
+    category: "QNA",
+    user_nickname: "프로트레이너",
+    created_at: "2025-10-07 18:00:00",
+    status: "처리중",
+    content:
+      "마일리지를 어떻게 사용하고, 어떤 기준으로 적립되는지 궁금합니다. 유료 운동 해금 외에 다른 사용처가 있나요?",
+  },
+  {
+    inquiry_id: 27,
+    title: "튜토리얼 영상 끊김 현상",
+    category: "FEEDBACK",
+    user_nickname: "문제사용자",
+    created_at: "2025-10-08 10:00:00",
+    status: "답변 완료",
+    content: "모바일 앱에서 튜토리얼 영상이 자주 끊기는 현상이 있습니다.",
+    reply: {
+      admin_name: "채동원",
+      replied_content:
+        "영상 인코딩 품질을 개선하여 재배포 완료했습니다. 이용에 불편을 드려 죄송합니다.",
+      replied_at: "2025-10-09 10:00:00",
+    },
+  },
+  {
+    inquiry_id: 28,
+    title: "새로운 운동 추가 요청",
+    category: "FEEDBACK",
+    user_nickname: "헬스보이",
+    created_at: "2025-10-12 10:00:00",
+    status: "처리중",
+    content: "푸시업 변형 동작을 추가해 주시면 좋을 것 같습니다.",
+  },
+];
+
+export const ACTIVITY_LOG_MOCK = [
+  {
+    log_id: 105,
+    admin_id: "admin_kim",
+    admin_name: "김선호",
+    target_table: "AI_MODELS",
+    action: "CREATE",
+    comment: "Squat v1.2.0 모델 생성",
+    edited_at: "2025-10-10 14:30:00",
+  },
+  {
+    log_id: 104,
+    admin_id: "admin_chae",
+    admin_name: "채동원",
+    target_table: "EXERCISES",
+    action: "UPDATE",
+    comment: "런지 마일리지 가격 1000P로 변경",
+    edited_at: "2025-10-10 10:05:00",
+  },
+  {
+    log_id: 103,
+    admin_id: "admin_lee",
+    admin_name: "이준우",
+    target_table: "USERS",
+    action: "ROLE_CHANGE",
+    comment: "user045 계정 영구 정지",
+    edited_at: "2025-10-09 18:00:00",
+  },
+];
+
+export const AI_MODEL_LIST_MOCK = [
+  {
+    id: 18,
+    exercise_name: "cross_lunge",
+    version: "1.0.0",
+    f1_macro: 0.982,
+    created_at: "2025-10-11 16:30:00",
+    status: "운영 중",
+  },
+  {
+    id: 15,
+    exercise_name: "squat",
+    version: "1.1.0",
+    f1_macro: 0.987,
+    created_at: "2025-10-10 14:00:00",
+    status: "운영 중",
+  },
+  {
+    id: 12,
+    exercise_name: "squat",
+    version: "1.0.0",
+    f1_macro: 0.975,
+    created_at: "2025-10-09 11:00:00",
+    status: "대기",
+  },
+];
