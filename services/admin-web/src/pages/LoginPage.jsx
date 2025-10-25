@@ -32,15 +32,6 @@ const LoginPage = ({ onLogin, onGoToSignup }) => {
 
       localStorage.setItem("adminToken", access_token);
       onLogin(name || login_id || loginId); // App 상태 업데이트
-
-      // **[Mock 실행]**
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      if (loginId === "ato" && password === "1234") {
-        localStorage.setItem("adminToken", "mock_jwt_token_ato");
-        onLogin("Admin Ato");
-      } else {
-        throw new Error("아이디 또는 비밀번호가 올바르지 않습니다.");
-      }
     } catch (err) {
       if (err.response) {
         const serverErrorMessage = err.response?.data?.error?.message;
