@@ -4,6 +4,7 @@ import com.ato.aiproject.core.dto.ApiResponse;
 import com.ato.aiproject.user.dto.ChangePasswordRequestDto;
 import com.ato.aiproject.user.dto.UpdateUserInfoRequestDto;
 import com.ato.aiproject.user.dto.UpdateUserInfoResponseDto;
+import com.ato.aiproject.user.dto.UserInfoResponseDto;
 import com.ato.aiproject.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,29 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
     
     private final UserService userService;
+    
+    /**
+     * GET /api/users/me
+     * 내 정보 조회
+     */
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<UserInfoResponseDto>> getUserInfo(
+            @RequestHeader("Authorization") String authHeader) {
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            UserInfoResponseDto response = userService.getUserInfo(token);
+            
+            return ResponseEntity.ok(
+                ApiResponse.success("회원 정보 조회 성공", response)
+            );
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse.error(400, e.getMessage())
+            );
+        }
+    }
     
     /**
      * PUT /api/users/me/password

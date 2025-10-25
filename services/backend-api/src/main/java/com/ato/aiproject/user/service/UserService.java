@@ -4,6 +4,7 @@ import com.ato.aiproject.core.entity.User;
 import com.ato.aiproject.core.jwt.JwtUtil;
 import com.ato.aiproject.core.repository.UserRepository;
 import com.ato.aiproject.user.dto.UpdateUserInfoResponseDto;
+import com.ato.aiproject.user.dto.UserInfoResponseDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     
     /**
      * 비밀번호 변경
@@ -130,6 +133,38 @@ public class UserService {
                 .birth_date(user.getBirthDate() != null ? user.getBirthDate().toString() : null)
                 .sex(user.getSex())
                 .balance_mileage(user.getBalanceMileage())
+                .build();
+    }
+    
+    /**
+     * 내 정보 조회
+     * @param token JWT 토큰
+     * @return 사용자 정보
+     */
+    @Transactional(readOnly = true)
+    public UserInfoResponseDto getUserInfo(String token) {
+        // 1. JWT 토큰에서 로그인 아이디 추출
+        String loginId;
+        try {
+            loginId = jwtUtil.getLoginIdFromToken(token);
+        } catch (Exception e) {
+            throw new RuntimeException("유효하지 않은 토큰입니다");
+        }
+        
+        // 2. 사용자 조회
+        User user = userRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
+        
+        // 3. 응답 DTO 생성
+        return UserInfoResponseDto.builder()
+                .id(user.getId())
+                .login_id(user.getLoginId())
+                .nickname(user.getNickname())
+                .birth_date(user.getBirthDate() != null ? user.getBirthDate().toString() : null)
+                .email(user.getEmail())
+                .sex(user.getSex())
+                .balance_mileage(user.getBalanceMileage())
+                .created_at(user.getCreatedAt().format(DATE_TIME_FORMATTER))
                 .build();
     }
 }
