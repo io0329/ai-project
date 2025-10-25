@@ -20,6 +20,7 @@ CREATE TABLE `users` (
 	`login_id` VARCHAR(64) NOT NULL,
 	`password_hash` VARCHAR(255) NOT NULL,
 	`password_algo` VARCHAR(16) NOT NULL,
+	`email` VARCHAR(255) NOT NULL,
 	`is_verified` TINYINT(1) NOT NULL DEFAULT 0,
 	`nickname` VARCHAR(64) NOT NULL,
 	`birth_date` DATE NULL,
@@ -230,3 +231,4 @@ CREATE TABLE IF NOT EXISTS `password_reset_codes` (
     INDEX `idx_password_reset_code` (`code_hash`),
     INDEX `idx_password_reset_expired` (`expired_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
