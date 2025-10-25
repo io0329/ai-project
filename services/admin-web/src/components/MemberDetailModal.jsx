@@ -21,7 +21,6 @@ const MemberDetailModal = ({ memberId, onClose }) => {
 
   // GET 회원 상세 정보
   const fetchMemberDetail = async () => {
-    console.log(memberId);
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
@@ -34,15 +33,22 @@ const MemberDetailModal = ({ memberId, onClose }) => {
 
       console.log("회원 상세 응답:", response.data);
 
-      if (response.data?.success && response.data?.user_detail) {
-        const data = response.data.user_detail;
+      const success = response.data?.success ?? true; // success 없으면 true로 간주(선택)
+      const userDetail =
+        response.data?.user_detail ??
+        response.data?.data?.user_detail ??
+        response.data?.data; // 백엔드 래핑 대응
+
+      if (success && userDetail) {
+        const data = userDetail;
         setMember(data);
         setFormData({
           ...data,
-          balance_mileage: data.balance_mileage ?? 0,
-          sex: data.sex ?? null,
-          role: data.role ?? "일반",
-          status: data.status ?? "정상",
+          // DB에서 숫자가 아닌 문자열로 올 수 있어도, 숫자로 처리 가능하도록 설정
+          balance_mileage:
+            data.balance_mileage !== undefined
+              ? Number(data.balance_mileage)
+              : 0,
         });
       } else {
         throw new Error(response.data?.message || "회원 상세 정보 조회 실패");
@@ -71,14 +77,19 @@ const MemberDetailModal = ({ memberId, onClose }) => {
     const token = localStorage.getItem("adminToken");
     const API_URL = `http://localhost:8080/api/admin/users/${memberId}`;
 
+    // 설계서 168p 기준, 전송할 필드만 정의 (닉네임, 마일리지, 역할에 해당하는 role)
     const payload = {
       nickname: formData.nickname,
-      birth_date: formData.birth_date,
-      sex: formData.sex,
       balance_mileage: Number(formData.balance_mileage ?? 0),
+      // Role과 Status는 DB/API 설계에 따라 nickname, balance_mileage와 함께 PUT 요청으로 처리
+      // API 설계서 168p: PUT /api/admin/users/{userId}에 role 필드 수정 가능 명시되어 있음
       ...(formData.role && { role: formData.role }),
+      // status는 설계서 168p의 PUT DTO에 없으므로 전송하지 않거나,
+      // 백엔드에서 role 변경으로 status가 연동되도록 가정하고 role만 전송 (현재는 유지)
       ...(formData.status && { status: formData.status }),
     };
+
+    // 불필요한 필드 (birth_date, sex 등)는 payload에서 제외했습니다.
 
     console.log("Saving member data (PUT):", payload);
 
@@ -133,6 +144,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
   const statusOptions = ["정상", "휴면", "정지", "영구정지"];
   const roleOptions = ["일반", "트레이너", "관리자", "영구정지"];
 
+  // displaySex는 데이터가 없거나 0/1이 아닐 때 "미지정"을 표시합니다.
   const displaySex =
     formData.sex === 0 ? "남자" : formData.sex === 1 ? "여자" : "미지정";
 
@@ -169,6 +181,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+          {/* 1. 닉네임: 수정 가능 (요청 사항) */}
           <DetailItem
             icon={UserIcon}
             label="닉네임"
@@ -177,12 +190,15 @@ const MemberDetailModal = ({ memberId, onClose }) => {
             isEditing={isEditing}
             onChange={handleChange}
           />
+          {/* 2. 이메일: 읽기 전용 (요청 사항) */}
           <DetailItem
             icon={MailIcon}
             label="이메일"
             value={member.email ?? "N/A"}
             readOnly
+            isEditing={false} // 명시적으로 수정 불가
           />
+          {/* 3. 마일리지 잔액: 수정 가능 (요청 사항) */}
           <DetailItem
             icon={ZapIcon}
             label="마일리지 잔액 (P)"
@@ -196,41 +212,39 @@ const MemberDetailModal = ({ memberId, onClose }) => {
             onChange={handleChange}
             type="number"
           />
+          {/* 4. 생년월일: 읽기 전용 (요청 사항) */}
           <DetailItem
             icon={CalendarIcon}
             label="생년월일"
             value={formData.birth_date ?? ""}
             name="birth_date"
-            isEditing={isEditing}
-            onChange={handleChange}
+            readOnly
+            isEditing={false} // 명시적으로 수정 불가
           />
+          {/* 5. 성별: 읽기 전용 (요청 사항) */}
           <DetailItem
             icon={UserIcon}
             label="성별"
             value={displaySex}
             name="sex"
-            isEditing={isEditing}
-            isSelect={isEditing}
-            options={sexOptions}
-            onChange={(e) => {
-              const value = e.target.value;
-              const selectedSex =
-                value === "남자" ? 0 : value === "여자" ? 1 : null;
-              handleChange({ target: { name: "sex", value: selectedSex } });
-            }}
-            readOnly={!isEditing}
+            readOnly
+            isEditing={false} // 명시적으로 수정 불가
           />
+          {/* 6. 가입일: 읽기 전용 */}
           <DetailItem
             icon={CalendarIcon}
             label="가입일"
             value={member.created_at?.split(/[ T]/)[0] ?? ""}
             readOnly
+            isEditing={false} // 명시적으로 수정 불가
           />
+          {/* 7. 수정일: 읽기 전용 */}
           <DetailItem
             icon={CalendarIcon}
             label="수정일"
             value={member.updated_at?.split(/[ T]/)[0] ?? ""}
             readOnly
+            isEditing={false} // 명시적으로 수정 불가
           />
 
           <div className="md:col-span-2 space-y-4 pt-4 border-t">
@@ -238,16 +252,16 @@ const MemberDetailModal = ({ memberId, onClose }) => {
               <UserIcon className="w-5 h-5 mr-2" /> 계정 상태 및 역할 관리
             </h4>
             <div className="grid grid-cols-2 gap-4">
+              {/* 8. 상태 (Status): 읽기 전용 (요청 사항) */}
               <DetailItem
                 icon={FilterIcon}
                 label="상태 (Status)"
                 value={formData.status ?? "정상"}
                 name="status"
-                isEditing={isEditing}
-                onChange={handleChange}
-                isSelect={true}
-                options={statusOptions}
+                readOnly
+                isEditing={false} // 명시적으로 수정 불가
               />
+              {/* 9. 역할 (Role): 수정 가능 (요청 사항) */}
               <DetailItem
                 icon={FilterIcon}
                 label="역할 (Role)"
@@ -255,7 +269,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
                 name="role"
                 isEditing={isEditing}
                 onChange={handleChange}
-                isSelect={true}
+                isSelect={isEditing} // 수정 모드에서만 드롭다운 표시
                 options={roleOptions}
               />
             </div>
