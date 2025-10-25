@@ -20,6 +20,7 @@ CREATE TABLE `users` (
 	`login_id` VARCHAR(64) NOT NULL,
 	`password_hash` VARCHAR(255) NOT NULL,
 	`password_algo` VARCHAR(16) NOT NULL,
+	`email` VARCHAR(255) NOT NULL,
 	`is_verified` TINYINT(1) NOT NULL DEFAULT 0,
 	`nickname` VARCHAR(64) NOT NULL,
 	`birth_date` DATE NULL,
@@ -195,4 +196,39 @@ CREATE TABLE `challenges` (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- =========================================================
+-- version : 0.4
+-- datetime : 2025-10-20 17:21:00
+-- descrpition : 아이디 찾기 및 비밀번호 재설정 인증코드
+-- dev : 이준우
+-- =========================================================
+-- 아이디 찾기 인증 코드 테이블 생성
+CREATE TABLE IF NOT EXISTS `find_id_codes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `email` VARCHAR(255) NOT NULL,
+    `code_hash` VARCHAR(255) NOT NULL,
+    `login_id` VARCHAR(64) NOT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `expired_at` DATETIME NOT NULL,
+    `verified_at` DATETIME NULL,
+    CONSTRAINT `pk_find_id_codes` PRIMARY KEY (`id`),
+    INDEX `idx_find_id_email` (`email`),
+    INDEX `idx_find_id_code` (`code_hash`),
+    INDEX `idx_find_id_expired` (`expired_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `password_reset_codes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `login_id` VARCHAR(64) NOT NULL,
+    `email` VARCHAR(255) NOT NULL,
+    `code_hash` VARCHAR(255) NOT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `expired_at` DATETIME NOT NULL,
+    `verified_at` DATETIME NULL,
+    CONSTRAINT `pk_password_reset_codes` PRIMARY KEY (`id`),
+    INDEX `idx_password_reset_login` (`login_id`),
+    INDEX `idx_password_reset_email` (`email`),
+    INDEX `idx_password_reset_code` (`code_hash`),
+    INDEX `idx_password_reset_expired` (`expired_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

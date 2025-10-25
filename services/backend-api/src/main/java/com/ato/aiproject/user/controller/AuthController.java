@@ -143,18 +143,30 @@ public class AuthController {
      * 아이디 찾기 - 인증 코드 확인
      */
     @PostMapping("/find-id/verify-email")
-    public ResponseEntity<ApiResponse<FindIdResponseDto>> findIdVerifyEmail(
+    public ResponseEntity<FindIdCustomResponseDto> findIdVerifyEmail(
             @RequestParam("email") String email,
             @Valid @RequestBody FindIdVerifyRequestDto dto) {
         try {
             FindIdResponseDto response = authService.findIdVerifyCode(email, dto.getCode());
-            return ResponseEntity.ok(
-                ApiResponse.success("아이디 찾기가 완료되었습니다.", response)
-            );
+            
+            // 커스텀 응답 형식 생성
+            FindIdCustomResponseDto customResponse = FindIdCustomResponseDto.builder()
+                    .success(true)
+                    .resultCode(201)
+                    .message("아이디 찾기가 완료되었습니다.")
+                    .loginId(response.getLogin_id())
+                    .build();
+            
+            return ResponseEntity.ok(customResponse);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(
-                ApiResponse.error(400, e.getMessage())
-            );
+            FindIdCustomResponseDto errorResponse = FindIdCustomResponseDto.builder()
+                    .success(false)
+                    .resultCode(400)
+                    .message(e.getMessage())
+                    .loginId(null)
+                    .build();
+            
+            return ResponseEntity.badRequest().body(errorResponse);
         }
     }
 
