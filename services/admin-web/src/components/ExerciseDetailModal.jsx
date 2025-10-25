@@ -11,7 +11,7 @@ import {
   SaveIcon,
   SlashIcon,
 } from "./IconLibrary.jsx";
-import { EXERCISE_LIST_MOCK } from "../data/mockData.js";
+// import { EXERCISE_LIST_MOCK } from "../data/mockData.js"; // Mock data removed
 
 /**
  * 4.2 운동 상세 정보 조회 및 수정 모달 (GET: 157p, PUT: 169p)
@@ -21,45 +21,39 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // API 호출 함수: GET /api/admin/exercises/{exerciseId} (157p)
   const fetchExerciseDetail = async () => {
     setIsLoading(true);
+    setError(null);
     const token = localStorage.getItem("adminToken");
     const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
 
-    const MOCK_DATA = EXERCISE_LIST_MOCK.find(
-      (e) => e.exercise_id === exerciseId
-    );
-
     try {
-      // **[API 연동 코드]**
-      /*
+      // **[API 연동 활성화]**
       const response = await axios.get(API_URL, {
         headers: {
-          'Authorization': `Bearer ${token}` 
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
 
-      if (response.data.success && response.data.data.exercise_detail) {
-        const data = response.data.data.exercise_detail;
-        setExercise(data);
-        setFormData(data);
+      if (response.data.success && response.data.exercise_detail) {
+        const data = response.data.exercise_detail; // 설계서 157p
+        // API DTO에 없는 필드는 임시로 기본값 설정 (기존 mock 데이터 참조)
+        const completeData = {
+          ...data,
+          ai_model_version: "v1.0.0", // API 명세(157p)에 없음. 임시값
+          status: "사용 중", // API 명세(157p)에 없음. 임시값
+        };
+        setExercise(completeData);
+        setFormData(completeData);
       } else {
-        throw new Error("운동 상세 정보 조회 실패");
-      }
-      */
-
-      // **[Mock 실행]**
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      if (MOCK_DATA) {
-        setExercise(MOCK_DATA);
-        setFormData(MOCK_DATA);
-      } else {
-        throw new Error("Mock 데이터에서 운동을 찾을 수 없음");
+        throw new Error(response.data.message || "운동 상세 정보 조회 실패");
       }
     } catch (err) {
-      console.error("운동 상세 API 오류:", err);
+      console.error("운동 상세 API 오류:", err.response?.data || err.message);
+      setError("운동 상세 정보를 불러오는 데 실패했습니다.");
       setExercise(null);
     } finally {
       setIsLoading(false);
@@ -67,7 +61,9 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
   };
 
   useEffect(() => {
-    fetchExerciseDetail();
+    if (exerciseId) {
+      fetchExerciseDetail();
+    }
   }, [exerciseId]);
 
   const handleChange = (e) => {
@@ -76,48 +72,71 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
   };
 
   const handleSave = async () => {
+    setError(null);
     // 저장 로직: PUT /api/admin/exercises/{exerciseId} (169p)
     const token = localStorage.getItem("adminToken");
     const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
+
     // 설계서 169p에 명시된 필드만 Payload에 포함
     const payload = {
       category: formData.category,
       description: formData.description,
-      price_mileage: formData.price_mileage,
-      // ai_model_id: formData.ai_model_id // 모델 변경은 다른 API나 로직이 필요할 수 있으므로, 현재는 제외
+      price_mileage: Number(formData.price_mileage),
+      // ai_model_id는 설계서에 있지만, 수정 로직은 복잡하여 현재는 제외하고 목록에서 관리한다고 가정
     };
 
     console.log("Saving exercise data (PUT /api/admin/exercises/):", payload);
 
     try {
-      // **[API 연동 코드]**
-      /*
-        await axios.put(API_URL, payload, {
-            headers: {
-              'Authorization': `Bearer ${token}` 
-            }
-        });
-        */
+      // **[API 연동 활성화]**
+      const response = await axios.put(API_URL, payload, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-      // **[Mock 실행]**
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      // 성공 시 상태 업데이트
-      setExercise(formData);
-      setIsEditing(false);
-      console.log("운동 정보 수정 성공!");
+      if (response.data.success) {
+        // 성공 시 재조회하여 최신 상태 반영
+        await fetchExerciseDetail();
+        setIsEditing(false);
+        console.log("운동 정보 수정 성공!");
+      } else {
+        throw new Error(response.data.message || "운동 정보 수정 실패");
+      }
     } catch (err) {
-      console.error("운동 정보 수정 API 오류:", err);
-      console.log("운동 정보 수정에 실패했습니다.");
+      console.error(
+        "운동 정보 수정 API 오류:",
+        err.response?.data || err.message
+      );
+      setError(
+        "운동 정보 수정에 실패했습니다: " +
+          (err.response?.data?.message || err.message)
+      );
     }
   };
 
-  if (isLoading || !exercise)
+  if (isLoading)
     return (
-      <ModalLayout
-        onClose={onClose}
-        title={isLoading ? "로딩 중..." : "오류"}
-      />
+      <ModalLayout onClose={onClose} title="로딩 중...">
+        <div className="text-center py-10 text-indigo-600 font-medium">
+          운동 상세 정보를 불러오는 중입니다...
+        </div>
+      </ModalLayout>
+    );
+
+  if (error || !exercise)
+    return (
+      <ModalLayout onClose={onClose} title="오류 발생">
+        <div className="text-center py-10 text-red-600 font-medium">
+          {error || "운동 정보를 찾을 수 없습니다."}
+          <button
+            onClick={onClose}
+            className="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
+          >
+            닫기
+          </button>
+        </div>
+      </ModalLayout>
     );
 
   const getStatusStyle = (status) => {
@@ -125,12 +144,20 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
     return "bg-yellow-100 text-yellow-800";
   };
 
+  const categoryOptions = ["서서", "엎드린", "누운"];
+
   return (
     <ModalLayout
       onClose={onClose}
       title={`운동 상세 관리 (ID: ${exercise.exercise_id})`}
     >
       <div className="space-y-6">
+        {error && (
+          <div className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-200 text-center">
+            {error}
+          </div>
+        )}
+
         <div className="flex justify-between items-center border-b pb-4">
           <h3 className="text-2xl font-bold text-gray-800 flex items-center">
             <DumbbellIcon className="w-7 h-7 mr-3 text-indigo-600" />
@@ -154,7 +181,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
             isEditing={isEditing}
             onChange={handleChange}
             isSelect={true}
-            options={["서서", "엎드린", "누운"]}
+            options={categoryOptions}
           />
           <DetailItem
             icon={ZapIcon}
@@ -162,7 +189,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
             value={
               isEditing
                 ? formData.price_mileage
-                : formData.price_mileage?.toLocaleString()
+                : Number(formData.price_mileage || 0)?.toLocaleString()
             }
             name="price_mileage"
             isEditing={isEditing}
@@ -228,6 +255,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
                 onClick={() => {
                   setIsEditing(false);
                   setFormData(exercise);
+                  setError(null);
                 }}
                 className="flex items-center px-4 py-2 bg-gray-300 text-gray-800 font-medium rounded-lg hover:bg-gray-400 transition"
               >

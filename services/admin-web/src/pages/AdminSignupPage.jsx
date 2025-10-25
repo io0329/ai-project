@@ -5,7 +5,7 @@ import {
   MailIcon,
   CheckIcon,
 } from "../components/IconLibrary.jsx";
-// import axios from "axios"; // 실제 API 연동 시 주석 해제
+import axios from "axios"; // 실제 API 연동 시 주석 해제
 
 const InputGroup = ({
   icon: Icon,
@@ -70,40 +70,27 @@ const AdminSignupPage = ({ onSignupSuccess }) => {
     console.log("Attempting Admin Signup with:", formData);
 
     try {
-      // **[API 연동 코드]**
-      /*
+      // **[API 연동 활성화]**
       const response = await axios.post(
         "http://localhost:8080/api/admin/auth/signup",
         formData
       );
-      
-      const responseDto = response.data.data;
-      setSignupResult(response.data);
-      */
 
-      // **[Mock 실행]**
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      if (formData.login_id === "admin_test") {
-        throw new Error("이미 사용 중인 아이디입니다.");
+      if (response.data.success) {
+        setSignupResult(response.data);
+      } else {
+        throw new Error(response.data.message || "계정 생성에 실패했습니다.");
       }
-
-      // Mock 성공 응답 (설계서 163p 기반)
-      const mockResponse = {
-        success: true,
-        result_code: 201,
-        message: "관리자 계정이 성공적으로 생성되었습니다.",
-        data: {
-          new_admin_info: {
-            id: 5,
-            login_id: formData.login_id,
-          },
-        },
-      };
-
-      setSignupResult(mockResponse);
     } catch (e) {
-      setError(e.message || "계정 생성 중 알 수 없는 오류가 발생했습니다.");
+      if (e.response) {
+        const serverErrorMessage =
+          e.response.data?.message || e.response.data?.error?.message;
+        setError(serverErrorMessage || "계정 생성 중 오류가 발생했습니다.");
+      } else {
+        setError(
+          e.message || "서버 연결 실패 또는 알 수 없는 오류가 발생했습니다."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -111,7 +98,10 @@ const AdminSignupPage = ({ onSignupSuccess }) => {
 
   // 회원가입 성공 결과 표시
   if (signupResult) {
-    const { new_admin_info, message } = signupResult.data;
+    // 설계서 163p 기반으로 data.new_admin_info에서 id와 login_id를 가져옴
+    const new_admin_info = signupResult.data.new_admin_info || {};
+    const message = signupResult.message || "계정 생성이 완료되었습니다.";
+
     return (
       <div className="w-full max-w-md mx-auto">
         <div className="bg-white p-8 rounded-xl shadow-2xl border border-gray-100 text-center">
@@ -203,7 +193,7 @@ const AdminSignupPage = ({ onSignupSuccess }) => {
             disabled={loading}
             className="w-full py-3 bg-green-600 text-white font-bold rounded-lg shadow-md hover:bg-green-700 transition disabled:bg-gray-400"
           >
-            {loading ? "생성 중..." : "계정 생성 (POST /api/admin/auth/signup)"}
+            {loading ? "생성 중..." : "계정 생성"}
           </button>
         </form>
       </div>

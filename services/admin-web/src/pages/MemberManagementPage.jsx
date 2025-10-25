@@ -9,14 +9,19 @@ import {
 } from "../components/IconLibrary.jsx";
 
 /**
- * 5.2 MemberManagementPage (GET /api/admin/users - 154p, PUT /api/admin/users/{userId} - 168p)
+ * 5.2 MemberManagementPage (GET /api/admin/users - 154p, DELETE /api/admin/users/{userId} - 171p)
  */
 const MemberManagementPage = ({ onDetailClick }) => {
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [filter, setFilter] = useState({
+    page: 1,
+    keyword: "", // 아이디/닉네임 검색
+    status: "전체", // 상태 필터
+  });
 
-  // ✅ API 호출 함수: GET /api/admin/users
+  // API 호출 함수: GET /api/admin/users (154p)
   const fetchMembers = async () => {
     setIsLoading(true);
     setError(null);
@@ -24,32 +29,90 @@ const MemberManagementPage = ({ onDetailClick }) => {
     const token = localStorage.getItem("adminToken");
     const API_URL = "http://localhost:8080/api/admin/users";
 
+    // API 명세(154p)에 따라 쿼리 파라미터 구성
+    const params = {
+      page: filter.page,
+      keyword: filter.keyword === "" ? undefined : filter.keyword,
+      // API 명세에 status 필터는 명시되어 있지 않으므로 임시로 제외
+    };
+
     try {
       const response = await axios.get(API_URL, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
-        params: {
-          page: 1,
-        },
+        params: params,
       });
 
-      if (response.data.success) {
-        setMembers(response.data.data.users);
+      if (response.data.success && response.data.data.users) {
+        // API DTO에 없는 필드는 임시로 기본값 설정 (기존 mock 데이터 참조)
+        const memberList = response.data.data.users.map((user) => ({
+          ...user,
+          status: user.status || "정상", // API 명세(154p)에 status 없음. 임시값
+        }));
+        setMembers(memberList);
       } else {
         throw new Error(response.data.message || "회원 목록 조회 실패");
       }
     } catch (err) {
-      console.error("회원 목록 API 오류:", err);
+      console.error("회원 목록 API 오류:", err.response?.data || err.message);
       setError("회원 목록을 불러오는 데 실패했습니다. (콘솔 확인)");
+      setMembers([]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // API 호출 함수: DELETE /api/admin/users/{userId} (171p)
+  const handleDeleteMember = async (userId, nickname) => {
+    if (
+      !window.confirm(
+        `정말로 회원 [${nickname}]을(를) 영구 삭제하시겠습니까? (ID: ${userId})`
+      )
+    ) {
+      return;
+    }
+
+    const token = localStorage.getItem("adminToken");
+    const API_URL = `http://localhost:8080/api/admin/users/${userId}`;
+
+    try {
+      // 삭제 요청
+      const response = await axios.delete(API_URL, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.data.success) {
+        console.log(`회원 [${nickname}] 삭제 성공.`);
+        // 목록에서 삭제된 항목 제거
+        setMembers((prev) => prev.filter((user) => user.user_id !== userId));
+      } else {
+        throw new Error(response.data.message || "회원 삭제 실패");
+      }
+    } catch (err) {
+      console.error("회원 삭제 API 오류:", err.response?.data || err.message);
+      setError(
+        `회원 삭제에 실패했습니다: ${
+          err.response?.data?.message || err.message
+        }`
+      );
     }
   };
 
   useEffect(() => {
     fetchMembers();
   }, []);
+
+  const handleFilterChange = (e) => {
+    const { name, value } = e.target;
+    setFilter((prev) => ({ ...prev, [name]: value, page: 1 })); // 필터 변경 시 1페이지로 리셋
+  };
+
+  const handleSearch = () => {
+    fetchMembers();
+  };
 
   return (
     <div className="space-y-8">
@@ -68,7 +131,10 @@ const MemberManagementPage = ({ onDetailClick }) => {
             </label>
             <input
               type="text"
-              placeholder="검색 키워드 입력"
+              name="keyword"
+              placeholder="검색 키워드 입력 (아이디/닉네임)"
+              value={filter.keyword}
+              onChange={handleFilterChange}
               className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-indigo-500"
             />
           </div>
@@ -76,15 +142,20 @@ const MemberManagementPage = ({ onDetailClick }) => {
             <label className="text-sm font-medium text-gray-700 flex items-center">
               <FilterIcon className="w-4 h-4 mr-1" /> 상태
             </label>
-            <select className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-indigo-500">
-              <option>전체</option>
-              <option>정상</option>
-              <option>정지</option>
+            <select
+              name="status"
+              value={filter.status}
+              onChange={handleFilterChange}
+              className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-indigo-500"
+            >
+              <option value="전체">전체</option>
+              <option value="정상">정상</option>
+              <option value="정지">정지</option>
             </select>
           </div>
           <div className="space-y-1 self-end lg:col-span-2">
             <button
-              onClick={fetchMembers}
+              onClick={handleSearch}
               className="w-full px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg shadow hover:bg-indigo-700 flex items-center justify-center disabled:bg-indigo-400"
               disabled={isLoading}
             >
@@ -116,6 +187,7 @@ const MemberManagementPage = ({ onDetailClick }) => {
             <h3 className="text-xl font-semibold text-gray-800">
               총 {members.length}명의 회원
             </h3>
+            {/* 신규 사용자 추가 버튼 (POST /api/admin/users - 166p)는 별도 모달/페이지 구현 필요 */}
             <button className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-lg shadow hover:bg-green-600 flex items-center">
               <PlusIcon className="w-5 h-5 mr-1" /> 신규 사용자 추가
             </button>
@@ -179,6 +251,9 @@ const MemberManagementPage = ({ onDetailClick }) => {
                         <EditIcon className="w-5 h-5" title="상세 정보 수정" />
                       </button>
                       <button
+                        onClick={() =>
+                          handleDeleteMember(member.user_id, member.nickname)
+                        }
                         className="text-red-600 hover:text-red-900 p-1 rounded-full hover:bg-red-50"
                         title="회원 삭제"
                       >

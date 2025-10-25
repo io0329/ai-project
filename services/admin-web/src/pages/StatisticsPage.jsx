@@ -14,31 +14,10 @@ const StatisticsPage = () => {
   const [stats, setStats] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-
-  // Mock 데이터 (설계서 161p 응답 구조에 맞춰 재구성)
-  const STATS_MOCK = [
-    {
-      rank: 1,
-      name: "스쿼트",
-      category: "서서",
-      selection_count: 5020,
-      ratio: "35.4%",
-    },
-    {
-      rank: 2,
-      name: "푸시업",
-      category: "엎드린",
-      selection_count: 3500,
-      ratio: "24.6%",
-    },
-    {
-      rank: 3,
-      name: "크런치",
-      category: "누운",
-      selection_count: 2100,
-      ratio: "14.8%",
-    },
-  ];
+  // 필터 상태를 관리 (API 명세 161p에 start_date, end_date만 명시되어 있으나, UI에 맞춰 임시 필터 구조 유지)
+  const [filter, setFilter] = useState({
+    period: "recent_month", // 임시 필터 값
+  });
 
   // API 호출 함수: GET /api/admin/stats/exercise-selections (161p)
   const fetchStats = async () => {
@@ -47,41 +26,30 @@ const StatisticsPage = () => {
     const token = localStorage.getItem("adminToken");
     const API_URL = "http://localhost:8080/api/admin/stats/exercise-selections";
 
-    // Mock 데이터 응답 구조: 161p 명세 참고
-    const MOCK_SUCCESS_DATA = {
-      data: {
-        stats_data: {
-          period: "2025-10-01 ~ 2025-10-08",
-          selection_stats: STATS_MOCK,
-        },
-      },
-    };
-
     try {
-      // **[API 연동 코드]**
-
+      // **[API 연동 활성화]**
       const response = await axios.get(API_URL, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
         params: {
-          // start_date, end_date 등 필터 값은 추후 폼 상태에 연결
+          // start_date, end_date 필터는 UI에서 구현이 필요합니다. 현재는 전체 기간으로 가정.
+          // start_date: filter.startDate,
+          // end_date: filter.endDate,
         },
       });
 
-      if (response.data.success) {
-        setStats(response.data.data.stats_data.selection_stats);
+      if (response.data.success && response.data.stats_data?.selection_stats) {
+        // 설계서 161p 응답 구조: stats_data.selection_stats
+        const data = response.data.stats_data.selection_stats;
+        setStats(data);
       } else {
         throw new Error(response.data.message || "통계 조회 실패");
       }
-
-      // **[Mock 실행]** - 실제 백엔드 연동 전까지 Mock 데이터 사용
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setStats(MOCK_SUCCESS_DATA.data.stats_data.selection_stats);
     } catch (err) {
-      console.error("통계 API 오류:", err);
-      setStats(STATS_MOCK); // API 호출 실패 시 Mock 데이터를 Fallback으로 사용
-      setError("API 호출 실패: Mock 데이터를 표시합니다. (콘솔 확인 필요)");
+      console.error("통계 API 오류:", err.response?.data || err.message);
+      setError("통계 데이터를 불러오는 데 실패했습니다. (콘솔 확인 필요)");
+      setStats([]);
     } finally {
       setIsLoading(false);
     }
@@ -90,6 +58,27 @@ const StatisticsPage = () => {
   useEffect(() => {
     fetchStats();
   }, []);
+
+  // 총 선택 횟수를 기준으로 비율을 계산하는 헬퍼 함수 (API에서 비율을 제공하지 않을 경우)
+  const calculateRatio = (selectionStats) => {
+    if (selectionStats.length === 0) return [];
+    const totalCount = selectionStats.reduce(
+      (sum, stat) => sum + stat.selection_count,
+      0
+    );
+    return selectionStats.map((stat, index) => ({
+      rank: index + 1,
+      name: stat.exercise_name,
+      category: stat.category || "N/A", // DTO(161p)에 category 없음. 임시 필드.
+      selection_count: stat.selection_count,
+      ratio:
+        totalCount > 0
+          ? `${((stat.selection_count / totalCount) * 100).toFixed(1)}%`
+          : "0.0%",
+    }));
+  };
+
+  const processedStats = calculateRatio(stats);
 
   return (
     <div className="space-y-8">
@@ -138,11 +127,6 @@ const StatisticsPage = () => {
           {error}
         </div>
       )}
-      {isLoading && (
-        <div className="text-center p-4 text-indigo-600 font-medium">
-          통계 데이터를 불러오는 중입니다...
-        </div>
-      )}
 
       {/* 2. 통계 시각화 영역 */}
       <div className="bg-white p-6 rounded-xl shadow-md border border-gray-100">
@@ -150,7 +134,8 @@ const StatisticsPage = () => {
           운동 선택률 시각화 (막대 그래프)
         </h3>
         <div className="h-48 flex items-center justify-center text-gray-400 border border-dashed rounded-lg">
-          API 데이터가 시계열이 아니므로 그래프 시각화 불가 (테이블 데이터 사용)
+          API 데이터가 시계열이 아니므로 그래프 시각화는 별도 구현이 필요합니다.
+          (테이블 데이터 사용)
         </div>
       </div>
 
@@ -159,42 +144,56 @@ const StatisticsPage = () => {
         <h3 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">
           상세 데이터 (운동 선택 통계)
         </h3>
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  순위
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  운동명
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  분류
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  총 선택 횟수
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  비율
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {stats.map((stat, index) => (
-                <tr key={index} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-bold">{stat.rank}</td>
-                  <td className="px-6 py-4 text-sm font-medium">{stat.name}</td>
-                  <td className="px-6 py-4 text-sm">{stat.category}</td>
-                  <td className="px-6 py-4 text-sm">
-                    {stat.selection_count.toLocaleString()}회
-                  </td>
-                  <td className="px-6 py-4 text-sm">{stat.ratio}</td>
+        {isLoading && processedStats.length === 0 ? (
+          <div className="text-center p-10 text-indigo-600 font-medium">
+            통계 데이터를 불러오는 중입니다...
+          </div>
+        ) : processedStats.length === 0 ? (
+          <div className="text-center p-10 text-gray-500">
+            조회된 통계 데이터가 없습니다.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    순위
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    운동명
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    분류
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    총 선택 횟수
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    비율
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {processedStats.map((stat, index) => (
+                  <tr key={index} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 text-sm font-bold">{stat.rank}</td>
+                    <td className="px-6 py-4 text-sm font-medium">
+                      {stat.name}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {stat.category || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {stat.selection_count.toLocaleString()}회
+                    </td>
+                    <td className="px-6 py-4 text-sm">{stat.ratio}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

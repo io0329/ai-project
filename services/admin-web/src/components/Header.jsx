@@ -3,6 +3,7 @@ import axios from "axios";
 import { BellIcon, LogOutIcon } from "./IconLibrary.jsx";
 
 const notifications = [
+  // API 연동이 필요하지만, 현재 대시보드 API는 카운트만 제공하므로 하드코딩된 알림을 유지합니다.
   { id: 1, message: "미처리 문의 2건이 도착했습니다.", time: "5분 전" },
 ];
 
@@ -20,18 +21,16 @@ const Header = ({ username, onLogout }) => {
     console.log("Attempting Logout (POST /api/admin/auth/logout)...");
 
     try {
-      // **[API 연동 코드]**
-      /*
-        // 1. 서버에 로그아웃 요청 (JWT 무효화)
-        await axios.post(API_URL, {}, {
-            headers: {
-                'Authorization': `Bearer ${token}` 
-            }
-        });
-        */
-
-      // **[Mock 실행]** - 실제 백엔드 연동 전까지 Mock 실행
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // **[API 연동 활성화]** (165p)
+      await axios.post(
+        API_URL,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
 
       // 2. 로컬 토큰 삭제
       localStorage.removeItem("adminToken");

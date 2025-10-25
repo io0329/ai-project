@@ -14,7 +14,7 @@ const LoginPage = ({ onLogin, onGoToSignup }) => {
     setIsLoading(true);
 
     try {
-      // **[API 연동 코드]**
+      // **[API 연동 코드]** (POST /api/admin/auth/login - 164p)
       const response = await axios.post(
         "http://localhost:8080/api/admin/auth/login",
         {
@@ -23,22 +23,28 @@ const LoginPage = ({ onLogin, onGoToSignup }) => {
         }
       );
 
+      // 설계서 164p: data 객체에 access_token과 admin_name이 포함됨.
       const responseDto = response.data.data;
-      const { access_token, name, login_id } = responseDto; // DTO 필드명 가정
+      const { access_token, admin_name, login_id } = responseDto;
 
       if (!access_token) {
         throw new Error("서버 응답에 access_token이 포함되어 있지 않습니다.");
       }
 
       localStorage.setItem("adminToken", access_token);
-      onLogin(name || login_id || loginId); // App 상태 업데이트
+      // 로그인 성공 시 onLogin 호출. 사용자 이름은 admin_name을 사용합니다.
+      onLogin(admin_name || login_id || loginId);
     } catch (err) {
       if (err.response) {
-        const serverErrorMessage = err.response?.data?.error?.message;
-        setError(serverErrorMessage || "로그인 처리 중 오류가 발생했습니다.");
-      } else if (err.message.includes("올바르지")) {
-        setError(err.message);
+        // 서버에서 온 에러 메시지 사용
+        const serverErrorMessage =
+          err.response?.data?.message || err.response?.data?.error?.message;
+        setError(
+          serverErrorMessage ||
+            "로그인 처리 중 오류가 발생했습니다. (아이디/비밀번호 확인)"
+        );
       } else {
+        // 네트워크 또는 알 수 없는 오류
         setError("서버 연결 실패 또는 알 수 없는 오류가 발생했습니다.");
       }
       console.error("로그인 오류:", err);
@@ -105,16 +111,7 @@ const LoginPage = ({ onLogin, onGoToSignup }) => {
         </form>
 
         <p className="mt-6 text-sm text-center text-gray-500">
-          관리자 계정 생성:{" "}
-          <a
-            href="#"
-            onClick={onGoToSignup}
-            className="text-green-600 hover:text-green-800 font-semibold ml-2"
-          >
-            계정 생성
-          </a>
-          <span className="mx-2 text-gray-400">|</span>
-          계정 문의:{" "}
+          계정 문의: {/* 실제 연락처가 없어 임시 URL을 유지합니다. */}
           <a href="#" className="text-indigo-600 hover:text-indigo-800">
             IT팀 문의
           </a>
