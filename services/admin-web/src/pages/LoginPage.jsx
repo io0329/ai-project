@@ -110,12 +110,7 @@ const LoginPage = ({ onLogin, onGoToSignup }) => {
           </button>
         </form>
 
-        <p className="mt-6 text-sm text-center text-gray-500">
-          계정 문의: {/* 실제 연락처가 없어 임시 URL을 유지합니다. */}
-          <a href="#" className="text-indigo-600 hover:text-indigo-800">
-            IT팀 문의
-          </a>
-        </p>
+        <p className="mt-6 text-sm text-center text-gray-500"></p>
       </div>
     </div>
   );

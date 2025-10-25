@@ -10,13 +10,8 @@ import {
   EditIcon,
   SaveIcon,
   SlashIcon,
-  CpuIcon,
 } from "./IconLibrary.jsx";
-// import { MEMBER_LIST_MOCK from "../data/mockData.js"; // Mock data removed
 
-/**
- * 4.1 회원 상세 정보 조회 및 수정 모달 (GET: 155p, PUT: 168p)
- */
 const MemberDetailModal = ({ memberId, onClose }) => {
   const [member, setMember] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -24,32 +19,33 @@ const MemberDetailModal = ({ memberId, onClose }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // API 호출 함수: GET /api/admin/users/{userId} (155p)
+  // GET 회원 상세 정보
   const fetchMemberDetail = async () => {
+    console.log(memberId);
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
     const API_URL = `http://localhost:8080/api/admin/users/${memberId}`;
 
     try {
-      // **[API 연동 활성화]**
       const response = await axios.get(API_URL, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (response.data.success && response.data.user_detail) {
-        const data = response.data.user_detail; // 설계서 155p, 최상위 키 user_detail
+      console.log("회원 상세 응답:", response.data);
+
+      if (response.data?.success && response.data?.user_detail) {
+        const data = response.data.user_detail;
         setMember(data);
         setFormData({
           ...data,
-          // 마일리지 값은 숫자로 변환될 수 있도록 처리
-          balance_mileage:
-            data.balance_mileage !== undefined ? data.balance_mileage : 0,
+          balance_mileage: data.balance_mileage ?? 0,
+          sex: data.sex ?? null,
+          role: data.role ?? "일반",
+          status: data.status ?? "정상",
         });
       } else {
-        throw new Error(response.data.message || "회원 상세 정보 조회 실패");
+        throw new Error(response.data?.message || "회원 상세 정보 조회 실패");
       }
     } catch (err) {
       console.error("회원 상세 API 오류:", err.response?.data || err.message);
@@ -61,9 +57,8 @@ const MemberDetailModal = ({ memberId, onClose }) => {
   };
 
   useEffect(() => {
-    if (memberId) {
-      fetchMemberDetail();
-    }
+    if (memberId) fetchMemberDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberId]);
 
   const handleChange = (e) => {
@@ -73,38 +68,30 @@ const MemberDetailModal = ({ memberId, onClose }) => {
 
   const handleSave = async () => {
     setError(null);
-    // 저장 로직: PUT /api/admin/users/{userId} (168p)
     const token = localStorage.getItem("adminToken");
     const API_URL = `http://localhost:8080/api/admin/users/${memberId}`;
 
-    // 설계서 168p에 명시된 필드만 Payload에 포함
     const payload = {
       nickname: formData.nickname,
       birth_date: formData.birth_date,
       sex: formData.sex,
-      // role이 필수적으로 변경되는 필드는 아니지만, 관리자 기능이므로 포함 (설계서 168p에 명시된 필드 아님)
-      role: formData.role,
-      balance_mileage: Number(formData.balance_mileage), // 숫자형으로 변환
+      balance_mileage: Number(formData.balance_mileage ?? 0),
+      ...(formData.role && { role: formData.role }),
+      ...(formData.status && { status: formData.status }),
     };
 
-    console.log("Saving member data (PUT /api/admin/users/):", payload);
+    console.log("Saving member data (PUT):", payload);
 
     try {
-      // **[API 연동 활성화]**
       const response = await axios.put(API_URL, payload, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (response.data.success) {
-        // 성공 시 상태 업데이트 및 재조회
-        // setMember(formData); // API 응답으로 상태를 업데이트하는 것이 가장 정확하지만, 설계서에 updated_user_info가 data에 포함되어 있지 않아, 여기서는 임시적으로 formData로 업데이트합니다.
-        await fetchMemberDetail(); // 재조회하여 최신 상태 반영
+      if (response.data?.success) {
+        await fetchMemberDetail(); // 최신 정보 재조회
         setIsEditing(false);
-        console.log("회원 정보 수정 성공!");
       } else {
-        throw new Error(response.data.message || "회원 정보 수정 실패");
+        throw new Error(response.data?.message || "회원 정보 수정 실패");
       }
     } catch (err) {
       console.error(
@@ -142,25 +129,19 @@ const MemberDetailModal = ({ memberId, onClose }) => {
       </ModalLayout>
     );
 
+  const sexOptions = ["남자", "여자"];
+  const statusOptions = ["정상", "휴면", "정지", "영구정지"];
+  const roleOptions = ["일반", "트레이너", "관리자", "영구정지"];
+
+  const displaySex =
+    formData.sex === 0 ? "남자" : formData.sex === 1 ? "여자" : "미지정";
+
   const getStatusStyle = (status) => {
     if (status === "정상") return "bg-green-100 text-green-800";
     if (status === "정지" || status === "영구정지")
       return "bg-red-100 text-red-800";
     return "bg-yellow-100 text-yellow-800";
   };
-
-  // Sex: 0 (남자), 1 (여자) -> 표시용 변환
-  const sexOptions = ["남자", "여자"];
-  // 설계서 155p에 sex: 0(남자), 1(여자) 명시. status는 DTO에 없음. role은 DTO에 없음.
-  // 기존 코드에 맞춰서 status와 role은 임시로 표시용으로 둡니다.
-  const currentSex =
-    member.sex === 0 ? "남자" : member.sex === 1 ? "여자" : "미지정";
-  const displaySex =
-    formData.sex === 0 ? "남자" : formData.sex === 1 ? "여자" : "미지정";
-
-  // 상태와 역할 옵션은 백엔드 DTO에 명시되지 않았으므로 임시로 하드코딩된 상태로 유지
-  const statusOptions = ["정상", "휴면", "정지", "영구정지"];
-  const roleOptions = ["일반", "트레이너", "관리자", "영구정지"];
 
   return (
     <ModalLayout
@@ -178,18 +159,16 @@ const MemberDetailModal = ({ memberId, onClose }) => {
           <h3 className="text-2xl font-bold text-gray-800">
             {member.nickname} ({member.login_id})
           </h3>
-          {/* status 필드는 DTO(p.155)에 없지만, 기존 UI를 유지하기 위해 임시로 member 객체의 status 필드 사용 가정 */}
           <span
             className={`px-3 py-1 text-sm font-semibold rounded-full ${getStatusStyle(
-              member.status || "정상"
+              member.status ?? "정상"
             )}`}
           >
-            {member.status || "정상"}
+            {member.status ?? "정상"}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
-          {/* 닉네임, 이메일, 마일리지 */}
           <DetailItem
             icon={UserIcon}
             label="닉네임"
@@ -201,28 +180,26 @@ const MemberDetailModal = ({ memberId, onClose }) => {
           <DetailItem
             icon={MailIcon}
             label="이메일"
-            value={member.email || "N/A"}
-            readOnly={true}
+            value={member.email ?? "N/A"}
+            readOnly
           />
           <DetailItem
             icon={ZapIcon}
             label="마일리지 잔액 (P)"
             value={
               isEditing
-                ? formData.balance_mileage
-                : Number(formData.balance_mileage || 0)?.toLocaleString()
+                ? formData.balance_mileage ?? 0
+                : Number(formData.balance_mileage ?? 0).toLocaleString()
             }
             name="balance_mileage"
             isEditing={isEditing}
             onChange={handleChange}
             type="number"
           />
-
-          {/* 추가된 상세 필드: 생년월일, 성별 (birth_date, sex) */}
           <DetailItem
             icon={CalendarIcon}
             label="생년월일"
-            value={formData.birth_date}
+            value={formData.birth_date ?? ""}
             name="birth_date"
             isEditing={isEditing}
             onChange={handleChange}
@@ -233,28 +210,27 @@ const MemberDetailModal = ({ memberId, onClose }) => {
             value={displaySex}
             name="sex"
             isEditing={isEditing}
-            onChange={(e) => {
-              // '남자' -> 0, '여자' -> 1 로 변환하여 저장
-              const selectedSex = e.target.value === "남자" ? 0 : 1;
-              handleChange({ target: { name: "sex", value: selectedSex } });
-            }}
             isSelect={isEditing}
             options={sexOptions}
+            onChange={(e) => {
+              const value = e.target.value;
+              const selectedSex =
+                value === "남자" ? 0 : value === "여자" ? 1 : null;
+              handleChange({ target: { name: "sex", value: selectedSex } });
+            }}
             readOnly={!isEditing}
           />
-
-          {/* 가입일, 수정일 (readOnly) */}
           <DetailItem
             icon={CalendarIcon}
             label="가입일"
-            value={member.created_at?.split(" ")[0]}
-            readOnly={true}
+            value={member.created_at?.split(/[ T]/)[0] ?? ""}
+            readOnly
           />
           <DetailItem
             icon={CalendarIcon}
             label="수정일"
-            value={member.updated_at?.split(" ")[0]}
-            readOnly={true}
+            value={member.updated_at?.split(/[ T]/)[0] ?? ""}
+            readOnly
           />
 
           <div className="md:col-span-2 space-y-4 pt-4 border-t">
@@ -262,22 +238,20 @@ const MemberDetailModal = ({ memberId, onClose }) => {
               <UserIcon className="w-5 h-5 mr-2" /> 계정 상태 및 역할 관리
             </h4>
             <div className="grid grid-cols-2 gap-4">
-              {/* status 필드는 DTO(p.155)에 없지만, 기존 UI를 유지하기 위해 임시로 formData 객체의 status 필드 사용 가정 */}
               <DetailItem
                 icon={FilterIcon}
                 label="상태 (Status)"
-                value={formData.status || "정상"}
+                value={formData.status ?? "정상"}
                 name="status"
                 isEditing={isEditing}
                 onChange={handleChange}
                 isSelect={true}
                 options={statusOptions}
               />
-              {/* role 필드는 DTO(p.155)에 없지만, 기존 UI를 유지하기 위해 임시로 formData 객체의 role 필드 사용 가정 */}
               <DetailItem
                 icon={FilterIcon}
                 label="역할 (Role)"
-                value={formData.role || "일반"}
+                value={formData.role ?? "일반"}
                 name="role"
                 isEditing={isEditing}
                 onChange={handleChange}
