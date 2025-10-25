@@ -169,8 +169,8 @@ interface ApiService {
 
 // Retrofit 클라이언트
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.75.220:8080/"
-    const val USE_MOCK_MODE = false
+    private const val BASE_URL = "https://your-api-server.com/"
+    const val USE_MOCK_MODE = true
     var accessToken: String? = null
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
@@ -508,7 +508,7 @@ fun SignupScreen(onBack: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var birthdate by remember { mutableStateOf("") }
     var nickname by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf(-1) } // -1: 미선택, 0: 남성, 1: 여성
     var email by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
     var isIdChecked by remember { mutableStateOf(false) }
@@ -521,7 +521,13 @@ fun SignupScreen(onBack: () -> Unit) {
     var showErrorDialog by remember { mutableStateOf(false) }
     var showIdCheckSuccessDialog by remember { mutableStateOf(false) }
     var showEmailSentDialog by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // 날짜 선택을 위한 상태
+    var selectedYear by remember { mutableStateOf(2000) }
+    var selectedMonth by remember { mutableStateOf(1) }
+    var selectedDay by remember { mutableStateOf(1) }
 
     LaunchedEffect(remainingTime) {
         if (remainingTime > 0) {
@@ -551,6 +557,7 @@ fun SignupScreen(onBack: () -> Unit) {
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // 아이디 입력 및 중복 확인
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -622,6 +629,7 @@ fun SignupScreen(onBack: () -> Unit) {
                 }
             }
 
+            // 비밀번호 입력
             item {
                 OutlinedTextField(
                     value = password,
@@ -629,21 +637,39 @@ fun SignupScreen(onBack: () -> Unit) {
                     label = { Text("비밀번호") },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    supportingText = {
+                        Text("6자 이상 입력해주세요", fontSize = 12.sp, color = Color.Gray)
+                    }
                 )
             }
 
+            // 생년월일 선택 (달력)
             item {
                 OutlinedTextField(
                     value = birthdate,
-                    onValueChange = { birthdate = it },
-                    label = { Text("생년월일 (YYYYMMDD)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading,
-                    placeholder = { Text("예: 19990101") }
+                    onValueChange = { },
+                    label = { Text("생년월일") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showDatePicker = true },
+                    enabled = false,
+                    readOnly = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = Color.Black,
+                        disabledBorderColor = MediumGray,
+                        disabledLabelColor = Color.Gray
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Text("📅", fontSize = 20.sp)
+                        }
+                    },
+                    placeholder = { Text("날짜를 선택해주세요") }
                 )
             }
 
+            // 별명 입력
             item {
                 OutlinedTextField(
                     value = nickname,
@@ -654,17 +680,71 @@ fun SignupScreen(onBack: () -> Unit) {
                 )
             }
 
+            // 성별 선택 (버튼)
             item {
-                OutlinedTextField(
-                    value = gender,
-                    onValueChange = { gender = it },
-                    label = { Text("성별 (0: 남성, 1: 여성)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading,
-                    placeholder = { Text("0 또는 1") }
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "성별",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = { gender = 0 },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (gender == 0) PrimaryBlue else Color.LightGray
+                            ),
+                            enabled = !isLoading
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("👨", fontSize = 24.sp)
+                                Text(
+                                    "남성",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (gender == 0) Color.White else Color.Gray
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { gender = 1 },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (gender == 1) PrimaryPurple else Color.LightGray
+                            ),
+                            enabled = !isLoading
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("👩", fontSize = 24.sp)
+                                Text(
+                                    "여성",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (gender == 1) Color.White else Color.Gray
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
+            // 이메일 입력 및 인증
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -680,7 +760,8 @@ fun SignupScreen(onBack: () -> Unit) {
                         },
                         label = { Text("이메일") },
                         modifier = Modifier.weight(1f),
-                        enabled = !isEmailVerified && !isLoading
+                        enabled = !isEmailVerified && !isLoading,
+                        placeholder = { Text("example@email.com") }
                     )
                     Button(
                         onClick = {
@@ -689,14 +770,9 @@ fun SignupScreen(onBack: () -> Unit) {
                                 showErrorDialog = true
                                 return@Button
                             }
-                            if (email.isEmpty() || userId.isEmpty() || password.isEmpty() || nickname.isEmpty() || birthdate.isEmpty()) {
+                            if (email.isEmpty() || userId.isEmpty() || password.isEmpty() ||
+                                nickname.isEmpty() || birthdate.isEmpty() || gender == -1) {
                                 errorMessage = "모든 필드를 입력해주세요."
-                                showErrorDialog = true
-                                return@Button
-                            }
-                            val genderInt = gender.toIntOrNull()
-                            if (genderInt == null || (genderInt != 0 && genderInt != 1)) {
-                                errorMessage = "성별은 0(남성) 또는 1(여성)을 입력해주세요."
                                 showErrorDialog = true
                                 return@Button
                             }
@@ -718,7 +794,7 @@ fun SignupScreen(onBack: () -> Unit) {
                                                 nickname = nickname,
                                                 email = email,
                                                 birth_date = birthdate,
-                                                sex = genderInt
+                                                sex = gender
                                             )
                                         )
                                     }
@@ -760,6 +836,7 @@ fun SignupScreen(onBack: () -> Unit) {
                 }
             }
 
+            // 인증코드 입력
             if (showCodeInput && !isEmailVerified) {
                 item {
                     Row(
@@ -859,6 +936,7 @@ fun SignupScreen(onBack: () -> Unit) {
                 }
             }
 
+            // 이메일 인증 완료 표시
             if (isEmailVerified) {
                 item {
                     Row(
@@ -877,6 +955,7 @@ fun SignupScreen(onBack: () -> Unit) {
                 }
             }
 
+            // 완료 버튼
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
@@ -888,14 +967,36 @@ fun SignupScreen(onBack: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    enabled = isIdChecked && isEmailVerified && !isLoading
+                    enabled = isIdChecked && isEmailVerified && !isLoading,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentGreen
+                    ),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("완료", fontSize = 18.sp)
+                    Text("완료", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
 
+    // 날짜 선택 다이얼로그
+    if (showDatePicker) {
+        DatePickerDialog(
+            selectedYear = selectedYear,
+            selectedMonth = selectedMonth,
+            selectedDay = selectedDay,
+            onDateSelected = { year, month, day ->
+                selectedYear = year
+                selectedMonth = month
+                selectedDay = day
+                birthdate = String.format("%04d-%02d-%02d", year, month, day)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
+
+    // 아이디 중복 확인 성공 다이얼로그
     if (showIdCheckSuccessDialog) {
         AlertDialog(
             onDismissRequest = { showIdCheckSuccessDialog = false },
@@ -909,6 +1010,7 @@ fun SignupScreen(onBack: () -> Unit) {
         )
     }
 
+    // 이메일 발송 다이얼로그
     if (showEmailSentDialog) {
         AlertDialog(
             onDismissRequest = { showEmailSentDialog = false },
@@ -934,6 +1036,7 @@ fun SignupScreen(onBack: () -> Unit) {
         )
     }
 
+    // 회원가입 완료 다이얼로그
     if (showSuccessDialog) {
         AlertDialog(
             onDismissRequest = { showSuccessDialog = false },
@@ -950,6 +1053,7 @@ fun SignupScreen(onBack: () -> Unit) {
         )
     }
 
+    // 오류 다이얼로그
     if (showErrorDialog) {
         AlertDialog(
             onDismissRequest = { showErrorDialog = false },
@@ -963,7 +1067,6 @@ fun SignupScreen(onBack: () -> Unit) {
         )
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FindIdScreen(onBack: () -> Unit) {
@@ -3815,6 +3918,195 @@ fun ExerciseCompetitionMode(exerciseName: String, onBack: () -> Unit) {
     }
 }
 
+@Composable
+fun DatePickerDialog(
+    selectedYear: Int,
+    selectedMonth: Int,
+    selectedDay: Int,
+    onDateSelected: (Int, Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var year by remember { mutableStateOf(selectedYear) }
+    var month by remember { mutableStateOf(selectedMonth) }
+    var day by remember { mutableStateOf(selectedDay) }
+
+    val years = (1950..2024).toList().reversed()
+    val months = (1..12).toList()
+    val days = (1..31).toList()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "생년월일 선택",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // 년도 선택
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("년", fontSize = 14.sp, color = Color.Gray)
+                        Card(
+                            modifier = Modifier
+                                .height(180.dp)
+                                .padding(4.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = LightGray
+                            )
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                items(years) { y ->
+                                    Text(
+                                        text = "$y",
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { year = y }
+                                            .background(
+                                                if (year == y) PrimaryBlue.copy(alpha = 0.3f)
+                                                else Color.Transparent
+                                            )
+                                            .padding(12.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        fontWeight = if (year == y) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (year == y) PrimaryBlue else Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 월 선택
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("월", fontSize = 14.sp, color = Color.Gray)
+                        Card(
+                            modifier = Modifier
+                                .height(180.dp)
+                                .padding(4.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = LightGray
+                            )
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                items(months) { m ->
+                                    Text(
+                                        text = "$m",
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { month = m }
+                                            .background(
+                                                if (month == m) AccentGreen.copy(alpha = 0.3f)
+                                                else Color.Transparent
+                                            )
+                                            .padding(12.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        fontWeight = if (month == m) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (month == m) AccentGreen else Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 일 선택
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("일", fontSize = 14.sp, color = Color.Gray)
+                        Card(
+                            modifier = Modifier
+                                .height(180.dp)
+                                .padding(4.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = LightGray
+                            )
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                items(days) { d ->
+                                    Text(
+                                        text = "$d",
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { day = d }
+                                            .background(
+                                                if (day == d) AccentOrange.copy(alpha = 0.3f)
+                                                else Color.Transparent
+                                            )
+                                            .padding(12.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        fontWeight = if (day == d) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (day == d) AccentOrange else Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 선택된 날짜 미리보기
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = PrimaryBlue.copy(alpha = 0.1f)
+                    )
+                ) {
+                    Text(
+                        text = String.format("%04d년 %02d월 %02d일", year, month, day),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryBlue
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDateSelected(year, month, day) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentGreen
+                )
+            ) {
+                Text("선택")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("취소")
+            }
+        }
+    )
+}
 @Preview(showBackground = true)
 @Composable
 fun PreviewStartScreen() {
