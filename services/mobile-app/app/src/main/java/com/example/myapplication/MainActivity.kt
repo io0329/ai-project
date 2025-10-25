@@ -169,8 +169,8 @@ interface ApiService {
 
 // Retrofit 클라이언트
 object RetrofitClient {
-    private const val BASE_URL = "https://your-api-server.com/"
-    const val USE_MOCK_MODE = true
+    private const val BASE_URL = "http://192.168.75.220:8080/"
+    const val USE_MOCK_MODE = false
     var accessToken: String? = null
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
