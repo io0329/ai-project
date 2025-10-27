@@ -252,12 +252,13 @@ public class MileageService {
                 .unlockedAt(java.time.LocalDateTime.now())
                 .mileageLedger(mileageLedger)
                 .build();
-        userExerciseRepository.save(userExercise);
+        UserExercise savedUserExercise = userExerciseRepository.save(userExercise);
         
         // 10. 응답 생성
         return SpendMileageResponseDto.builder()
                 .new_balance_mileage(user.getBalanceMileage())
                 .exercise_name(exercise.getName())
+                .user_exercise_id(savedUserExercise.getId())  // 생성된 ID 반환
                 .build();
     }
 }
