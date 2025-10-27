@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+// Corrected import paths using './' for files in the same directory
 import { ModalLayout, DetailItem } from "./CommonUI.jsx";
 import {
   DumbbellIcon,
@@ -10,11 +11,11 @@ import {
   EditIcon,
   SaveIcon,
   SlashIcon,
-} from "./IconLibrary.jsx";
-// import { EXERCISE_LIST_MOCK } from "../data/mockData.js"; // Mock data removed
+} from "./IconLibrary.jsx"; // Corrected import paths using './' for files in the same directory
 
 /**
  * 4.2 운동 상세 정보 조회 및 수정 모달 (GET: 157p, PUT: 169p)
+ * 수정 완료 시 onClose(true)를 호출하여 부모 컴포넌트에 알림
  */
 const ExerciseDetailModal = ({ exerciseId, onClose }) => {
   const [exercise, setExercise] = useState(null);
@@ -28,23 +29,26 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
+    // Ensure API endpoint is correct
     const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
 
     try {
-      // **[API 연동 활성화]**
       const response = await axios.get(API_URL, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
 
+      // Check response structure based on API documentation (p.157)
       if (response.data.success && response.data.exercise_detail) {
-        const data = response.data.exercise_detail; // 설계서 157p
-        // API DTO에 없는 필드는 임시로 기본값 설정 (기존 mock 데이터 참조)
+        const data = response.data.exercise_detail;
+        // Set default values for fields potentially missing in the API response
         const completeData = {
           ...data,
-          ai_model_version: "v1.0.0", // API 명세(157p)에 없음. 임시값
-          status: "사용 중", // API 명세(157p)에 없음. 임시값
+          ai_model_version: "v1.0.0", // Temporary value as per previous context
+          status: "사용 중", // Temporary value as per previous context
+          // Initialize sample_video_url to empty string if null/undefined
+          sample_video_url: data.sample_video_url || "",
         };
         setExercise(completeData);
         setFormData(completeData);
@@ -60,50 +64,59 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
     }
   };
 
+  // Fetch exercise details when exerciseId changes
   useEffect(() => {
     if (exerciseId) {
       fetchExerciseDetail();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exerciseId]);
 
+  // Handle changes in form inputs
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  // Handle saving the edited exercise details: PUT /api/admin/exercises/{exerciseId} (169p)
   const handleSave = async () => {
     setError(null);
-    // 저장 로직: PUT /api/admin/exercises/{exerciseId} (169p)
     const token = localStorage.getItem("adminToken");
     const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
 
-    // 설계서 169p에 명시된 필드만 Payload에 포함
+    // Define payload based on API documentation (p.169)
     const payload = {
       category: formData.category,
       description: formData.description,
-      price_mileage: Number(formData.price_mileage),
-      // ai_model_id는 설계서에 있지만, 수정 로직은 복잡하여 현재는 제외하고 목록에서 관리한다고 가정
+      // Ensure price_mileage is a number, default to 0 if invalid
+      price_mileage: Number(formData.price_mileage) || 0,
+      // sample_video_url is not included in the PUT request payload according to p.169
+      // ai_model_id is also not included for now as editing logic might be complex
     };
 
     console.log("Saving exercise data (PUT /api/admin/exercises/):", payload);
 
     try {
-      // **[API 연동 활성화]**
+      // Make the PUT request
       const response = await axios.put(API_URL, payload, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
 
+      // Handle successful response
       if (response.data.success) {
-        // 성공 시 재조회하여 최신 상태 반영
+        // Refetch details to show updated data
         await fetchExerciseDetail();
-        setIsEditing(false);
+        setIsEditing(false); // Exit editing mode
         console.log("운동 정보 수정 성공!");
+        onClose(true); // Notify parent component of successful save
       } else {
+        // Handle backend error response
         throw new Error(response.data.message || "운동 정보 수정 실패");
       }
     } catch (err) {
+      // Handle network or other errors
       console.error(
         "운동 정보 수정 API 오류:",
         err.response?.data || err.message
@@ -115,22 +128,26 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
     }
   };
 
+  // 로딩 중 표시
   if (isLoading)
     return (
-      <ModalLayout onClose={onClose} title="로딩 중...">
+      <ModalLayout onClose={() => onClose(false)} title="로딩 중...">
+        {/* ⭐️ 기본 닫기는 false 전달 */}
         <div className="text-center py-10 text-indigo-600 font-medium">
           운동 상세 정보를 불러오는 중입니다...
         </div>
       </ModalLayout>
     );
 
+  // 에러 또는 데이터 없음 표시
   if (error || !exercise)
     return (
-      <ModalLayout onClose={onClose} title="오류 발생">
+      <ModalLayout onClose={() => onClose(false)} title="오류 발생">
+        {/* ⭐️ 기본 닫기는 false 전달 */}
         <div className="text-center py-10 text-red-600 font-medium">
           {error || "운동 정보를 찾을 수 없습니다."}
           <button
-            onClick={onClose}
+            onClick={() => onClose(false)} // ⭐️ 기본 닫기는 false 전달
             className="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
           >
             닫기
@@ -139,25 +156,30 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
       </ModalLayout>
     );
 
+  // 상태(Status) 스타일 반환 함수
   const getStatusStyle = (status) => {
     if (status === "사용 중") return "bg-green-100 text-green-800";
-    return "bg-yellow-100 text-yellow-800";
+    if (status === "대기") return "bg-yellow-100 text-yellow-800";
+    return "bg-gray-100 text-gray-800";
   };
 
-  const categoryOptions = ["서서", "엎드린", "누운"];
+  // 분류(Category) 옵션
+  const categoryOptions = ["서서", "엎드린", "누운"]; // API 명세(p.156) 기반
 
   return (
     <ModalLayout
-      onClose={onClose}
+      onClose={() => onClose(false)} // ⭐️ 기본 닫기는 false 전달
       title={`운동 상세 관리 (ID: ${exercise.exercise_id})`}
     >
       <div className="space-y-6">
+        {/* 에러 메시지 표시 */}
         {error && (
           <div className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-200 text-center">
             {error}
           </div>
         )}
 
+        {/* 헤더: 운동명 및 상태 */}
         <div className="flex justify-between items-center border-b pb-4">
           <h3 className="text-2xl font-bold text-gray-800 flex items-center">
             <DumbbellIcon className="w-7 h-7 mr-3 text-indigo-600" />
@@ -172,7 +194,9 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
           </span>
         </div>
 
+        {/* 상세 정보 필드 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+          {/* 분류 (수정 가능) */}
           <DetailItem
             icon={FileTextIcon}
             label="분류 (Category)"
@@ -180,16 +204,17 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
             name="category"
             isEditing={isEditing}
             onChange={handleChange}
-            isSelect={true}
+            isSelect={isEditing} // 수정 모드에서만 드롭다운
             options={categoryOptions}
           />
+          {/* 마일리지 비용 (수정 가능) */}
           <DetailItem
             icon={ZapIcon}
             label="마일리지 비용 (P)"
             value={
               isEditing
-                ? formData.price_mileage
-                : Number(formData.price_mileage || 0)?.toLocaleString()
+                ? formData.price_mileage ?? 0 // nullish coalescing으로 0 처리
+                : Number(formData.price_mileage ?? 0).toLocaleString()
             }
             name="price_mileage"
             isEditing={isEditing}
@@ -197,6 +222,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
             type="number"
           />
 
+          {/* AI 모델 정보 (읽기 전용) */}
           <div className="md:col-span-2 space-y-4 pt-4 border-t">
             <h4 className="text-lg font-semibold text-indigo-600 flex items-center">
               <CpuIcon className="w-5 h-5 mr-2" /> AI 모델 정보
@@ -211,56 +237,66 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
               <DetailItem
                 icon={CpuIcon}
                 label="버전"
-                value={exercise.ai_model_version}
+                value={exercise.ai_model_version} // 임시 필드
                 readOnly={true}
               />
             </div>
           </div>
 
+          {/* 운동 상세 설명 (수정 가능) */}
           <div className="md:col-span-2 space-y-1 mt-4">
-            <label className="block text-sm font-medium text-gray-700 flex items-center">
+            <label
+              htmlFor="description"
+              className="block text-sm font-medium text-gray-700 flex items-center"
+            >
               <FileTextIcon className="w-4 h-4 mr-1 text-indigo-500" /> 운동
               상세 설명 (Description)
             </label>
             {isEditing ? (
               <textarea
+                id="description"
                 name="description"
                 rows="4"
                 value={formData.description}
                 onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
               />
             ) : (
               <p className="p-3 bg-gray-50 rounded-lg text-gray-700 whitespace-pre-wrap">
-                {exercise.description}
+                {exercise.description || "설명 없음"}
               </p>
             )}
           </div>
 
+          {/* 시연 영상 URL (읽기 전용 - PUT 명세에 없으므로) */}
           <DetailItem
             icon={VideoIcon}
             label="시연 영상 URL"
-            value={formData.sample_video_url}
+            value={formData.sample_video_url || "URL 없음"} // 빈 값 처리
             name="sample_video_url"
-            isEditing={isEditing}
-            onChange={handleChange}
+            isEditing={false} // 읽기 전용으로 설정
+            readOnly={true}
             type="url"
           />
         </div>
 
+        {/* 액션 버튼: 수정 모드 전환 / 저장 / 취소 */}
         <div className="flex justify-end space-x-3 pt-6 border-t">
           {isEditing ? (
             <>
+              {/* 취소 버튼 */}
               <button
                 onClick={() => {
                   setIsEditing(false);
-                  setFormData(exercise);
-                  setError(null);
+                  setFormData(exercise); // 원래 데이터로 복구
+                  setError(null); // 에러 메시지 초기화
+                  // onClose(false) 호출은 ModalLayout의 X 버튼과 동일하게 동작하므로 생략 가능
                 }}
                 className="flex items-center px-4 py-2 bg-gray-300 text-gray-800 font-medium rounded-lg hover:bg-gray-400 transition"
               >
                 <SlashIcon className="w-5 h-5 mr-1" /> 취소
               </button>
+              {/* 저장 버튼 */}
               <button
                 onClick={handleSave}
                 className="flex items-center px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg shadow-md hover:bg-indigo-700 transition"
@@ -269,6 +305,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
               </button>
             </>
           ) : (
+            // 수정 모드 진입 버튼
             <button
               onClick={() => setIsEditing(true)}
               className="flex items-center px-4 py-2 bg-green-500 text-white font-medium rounded-lg shadow-md hover:bg-green-600 transition"
