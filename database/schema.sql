@@ -233,4 +233,14 @@ CREATE TABLE IF NOT EXISTS `password_reset_codes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
+-- =========================================================
+-- version : 0.5
+-- datetime : 2025-10-27 14:27:00
+-- descrpition : 운동테이블을 설계서 방향으로 롤백 (되돌릴지 추후 상의)
+-- dev : 이준우
+-- =========================================================
+ALTER TABLE exercise_sets
+ADD COLUMN video_path VARCHAR(255) NULL;
 
+ALTER TABLE exercises
+ADD COLUMN ai_model_id INT UNSIGNED NULL AFTER price_mileage;
