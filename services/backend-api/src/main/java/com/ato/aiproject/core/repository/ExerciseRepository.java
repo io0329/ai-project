@@ -16,7 +16,4 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
     
     // 페이징으로 마일리지 상점 조회
     Page<Exercise> findByPriceMileageIsNotNullOrderByPriceMileageAsc(Pageable pageable);
-    
-    // 카테고리별 운동 목록 조회
-    List<Exercise> findByCategory(Exercise.ExerciseCategory category);
 }

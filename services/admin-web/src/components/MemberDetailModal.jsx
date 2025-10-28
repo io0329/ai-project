@@ -101,7 +101,6 @@ const MemberDetailModal = ({ memberId, onClose }) => {
       if (response.data?.success) {
         await fetchMemberDetail(); // 최신 정보 재조회
         setIsEditing(false);
-        onClose(true); // ⭐️ [수정] 저장 성공 시 true 전달
       } else {
         throw new Error(response.data?.message || "회원 정보 수정 실패");
       }
@@ -119,8 +118,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
 
   if (isLoading)
     return (
-      <ModalLayout onClose={() => onClose(false)} title="로딩 중...">
-        {/* ⭐️ [수정] */}
+      <ModalLayout onClose={onClose} title="로딩 중...">
         <div className="text-center py-10 text-indigo-600 font-medium">
           회원 상세 정보를 불러오는 중입니다...
         </div>
@@ -129,12 +127,11 @@ const MemberDetailModal = ({ memberId, onClose }) => {
 
   if (error || !member)
     return (
-      <ModalLayout onClose={() => onClose(false)} title="오류 발생">
-        {/* ⭐️ [수정] */}
+      <ModalLayout onClose={onClose} title="오류 발생">
         <div className="text-center py-10 text-red-600 font-medium">
           {error || "회원 정보를 찾을 수 없습니다."}
           <button
-            onClick={() => onClose(false)} // ⭐️ [수정]
+            onClick={onClose}
             className="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
           >
             닫기
@@ -160,7 +157,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
 
   return (
     <ModalLayout
-      onClose={() => onClose(false)} // ⭐️ [수정] 기본 닫기(X)는 false 전달
+      onClose={onClose}
       title={`회원 상세 관리 (ID: ${member.user_id})`}
     >
       <div className="space-y-6">
@@ -287,7 +284,6 @@ const MemberDetailModal = ({ memberId, onClose }) => {
                   setIsEditing(false);
                   setFormData(member);
                   setError(null);
-                  onClose(false); // ⭐️ [수정] 취소 시 false 전달
                 }}
                 className="flex items-center px-4 py-2 bg-gray-300 text-gray-800 font-medium rounded-lg hover:bg-gray-400 transition"
               >

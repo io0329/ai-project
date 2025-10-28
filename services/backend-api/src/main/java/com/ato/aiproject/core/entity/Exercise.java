@@ -31,9 +31,6 @@ public class Exercise {
     @Column(name = "price_mileage")
     private Integer priceMileage;  // null이면 자동 해금
     
-    @Column(name = "ai_model_id")
-    private Long aiModelId;  // AI 모델 ID
-    
     @Column(name = "sample_video_url", nullable = false, length = 100)
     private String sampleVideoUrl;
     

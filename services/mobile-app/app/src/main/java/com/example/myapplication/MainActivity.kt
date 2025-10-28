@@ -1,6 +1,5 @@
 package com.example.myapplication
 
-import android.util.Log
 import androidx.compose.ui.tooling.preview.Preview
 import android.os.Bundle
 import android.content.pm.ActivityInfo
@@ -32,6 +31,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -79,8 +79,8 @@ data class PasswordResetVerifyRequest(
 )
 
 data class PasswordResetConfirmRequest(
-    val newPassword: String,      // 필드명 변경!
-    val confirmPassword: String   // 필드명 변경!
+    val newPassword: String,
+    val confirmPassword: String
 )
 
 data class FindIdRequest(
@@ -114,115 +114,6 @@ data class ExerciseListResponse(
     val exercises: List<ExerciseData>
 )
 
-// 마일리지 구매 요청
-data class MileagePurchaseRequest(
-    val user_exercise_id: Int
-)
-
-// 마일리지 구매 응답
-data class MileagePurchaseData(
-    val new_balance_mileage: Int
-)
-
-data class MileagePurchaseResponse(
-    val success: Boolean,
-    val result_code: Int,
-    val message: String,
-    val data: MileagePurchaseData
-)
-
-// 마일리지 상점 응답
-data class MileageShopItem(
-    val category: String,
-    val exercise: String,
-    val amount: Int
-)
-
-data class MileageShopData(
-    val mileage_shop: List<MileageShopItem>
-)
-
-data class MileageShopResponse(
-    val success: Boolean,
-    val result_code: Int,
-    val message: String,
-    val data: MileageShopData
-)
-
-// 마일리지 내역 응답
-data class MileageHistoryItem(
-    val type: String,
-    val amount: Int,
-    val reason: String,
-    val date: String
-)
-
-data class MileageHistoryData(
-    val mileage_history: List<MileageHistoryItem>
-)
-
-data class MileageHistoryResponse(
-    val success: Boolean,
-    val result_code: Int,
-    val message: String,
-    val data: MileageHistoryData
-)
-
-// 사용자 정보 응답
-data class UserInfoData(
-    val nickname: String,
-    val mileage: Int,
-    val email: String? = null,
-    val birth_date: String? = null
-)
-
-data class UserInfoResponse(
-    val success: Boolean,
-    val result_code: Int,
-    val message: String,
-    val data: UserInfoData
-)
-data class DailyQuest(
-    val quest_id: Int,
-    val title: String,
-    val description: String,
-    val reward: Int,
-    val is_completed: Boolean,
-    val progress: Int,
-    val required: Int
-)
-
-data class DailyQuestsData(
-    val quests: List<DailyQuest>,
-    val total_earned_today: Int
-)
-
-data class DailyQuestsResponse(
-    val success: Boolean,
-    val result_code: Int,
-    val message: String,
-    val data: DailyQuestsData
-)
-
-// 퀘스트 완료 요청
-data class CompleteQuestRequest(
-    val quest_id: Int
-)
-
-data class CompleteQuestData(
-    val new_balance_mileage: Int,
-    val earned_mileage: Int
-)
-
-data class CompleteQuestResponse(
-    val success: Boolean,
-    val result_code: Int,
-    val message: String,
-    val data: CompleteQuestData
-)
-
-
-
 // Retrofit API 인터페이스
 interface ApiService {
     @POST("api/auth/signup")
@@ -243,21 +134,21 @@ interface ApiService {
     @POST("api/auth/logout")
     suspend fun logout(@Header("Authorization") token: String): ApiResponse
 
-    @POST("api/auth/password-reset/request")
+    @POST("api/user/password-reset/request")
     suspend fun requestPasswordReset(@Body request: PasswordResetRequest): ApiResponse
 
-    @POST("api/auth/password-reset/request/verify-email")
+    @POST("api/user/password-reset/request/verify-email")
     suspend fun verifyPasswordResetEmail(
         @Body request: PasswordResetVerifyRequest,
         @Query("login_id") loginId: String,
         @Query("email") email: String
     ): ApiResponse
 
-    @POST("api/auth/password-reset/confirm")
+    @POST("api/user/password-reset/confirm")
     suspend fun confirmPasswordReset(
-        @Query("login_id") loginId: String,    // Query 추가!
-        @Query("email") email: String,         // Query 추가!
-        @Body request: PasswordResetConfirmRequest
+        @Body request: PasswordResetConfirmRequest,
+        @Query("login_id") loginId: String,
+        @Query("email") email: String
     ): ApiResponse
 
     @POST("api/auth/find-id")
@@ -269,106 +160,45 @@ interface ApiService {
         @Query("email") email: String
     ): ApiResponse
 
-    @GET("api/users/me")
-    suspend fun getUserInfo(
-        @Header("Authorization") token: String
-    ): UserInfoResponse
-
     @GET("api/users/me/exercises")
     suspend fun getExercises(
         @Header("Authorization") token: String,
         @Query("category") category: String? = null
     ): ExerciseListResponse
-
-    @GET("api/users/me/mileage_shop")
-    suspend fun getMileageShop(
-        @Header("Authorization") token: String
-    ): MileageShopResponse
-
-    @GET("api/users/me/mileage_ledger")  // POST → GET, history → mileage_ledger
-    suspend fun getMileageHistory(
-        @Header("Authorization") token: String,
-        @Query("page") page: Int = 1
-    ): MileageHistoryResponse
-
-    @POST("api/users/me/mileage/spend")  // purchase → spend
-    suspend fun spendMileage(  // 함수명 변경
-        @Header("Authorization") token: String,
-        @Body request: MileagePurchaseRequest
-    ): MileagePurchaseResponse
-    @GET("api/users/me/quests/daily")
-    suspend fun getDailyQuests(
-        @Header("Authorization") token: String
-    ): DailyQuestsResponse
-
-    @POST("api/users/me/quests/daily/complete")
-    suspend fun completeQuest(
-        @Header("Authorization") token: String,
-        @Body request: CompleteQuestRequest
-    ): CompleteQuestResponse
 }
 
 // Retrofit 클라이언트
 object RetrofitClient {
-    private const val BASE_URL = "http://10.0.2.2:8080/"  // ✅ 슬래시 추가
-    const val USE_MOCK_MODE = false
+    private const val BASE_URL = "https://your-api-server.com/"
+    const val USE_MOCK_MODE = true
     var accessToken: String? = null
 
-    // ✅ 토큰 만료 콜백 추가
-    var onTokenExpired: (() -> Unit)? = null
+    private val loggingInterceptor = HttpLoggingInterceptor().apply {
+        level = HttpLoggingInterceptor.Level.BODY
+    }
 
     private val okHttpClient = OkHttpClient.Builder()
+        .addInterceptor(loggingInterceptor)
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            val request = chain.request()
-            try {
-                val response = chain.proceed(request)
-
-                // ✅ 403/401 에러 감지 시 토큰 만료 처리
-                if (response.code == 403 || response.code == 401) {
-                    Log.e("RetrofitClient", "토큰 만료 또는 인증 실패 감지: ${response.code}")
-                    onTokenExpired?.invoke()
-                }
-
-                response
-            } catch (e: Exception) {
-                throw e
-            }
-        }
         .build()
-
-    private val gson = com.google.gson.GsonBuilder()
-
-        .create()
 
     val apiService: ApiService by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create(gson))
+            .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)
     }
 
-    fun createMockResponse(success: Boolean = true, message: String = "성공", loginId: String? = null, resetToken: String? = null): ApiResponse {
-        val dataMap = if (success) {
-            val baseMap = mutableMapOf<String, Any>("access_token" to "mock_token_12345", "nickname" to "테스트유저")
-            if (loginId != null) {
-                baseMap["login_id"] = loginId
-            }
-            if (resetToken != null) {
-                baseMap["reset_token"] = resetToken
-            }
-            baseMap
-        } else null
-
+    fun createMockResponse(success: Boolean = true, message: String = "성공", loginId: String? = null): ApiResponse {
         return ApiResponse(
             success = success,
             result_code = if (success) 200 else 400,
             message = message,
-            data = dataMap,
+            data = if (success) mapOf("access_token" to "mock_token_12345", "nickname" to "테스트유저") else null,
             login_id = loginId
         )
     }
@@ -396,126 +226,6 @@ object RetrofitClient {
             result_code = 200,
             message = "운동 목록 조회 성공",
             exercises = exercises
-        )
-    }
-
-    fun createMockMileageShop(): MileageShopResponse {
-        return MileageShopResponse(
-            success = true,
-            result_code = 200,
-            message = "마일리지 상점 조회 성공",
-            data = MileageShopData(
-                mileage_shop = listOf(
-                    MileageShopItem("서서", "스쿼트", 100),
-                    MileageShopItem("서서", "스탠딩 니업", 400)
-                )
-            )
-        )
-    }
-
-    fun createMockMileageHistory(): MileageHistoryResponse {
-        return MileageHistoryResponse(
-            success = true,
-            result_code = 200,
-            message = "마일리지 내역 조회 성공",
-            data = MileageHistoryData(
-                mileage_history = listOf(
-                    MileageHistoryItem("적립", 100, "출석체크 미션 완료", "2025-10-27 09:15:00"),
-                    MileageHistoryItem("적립", 50, "스탠딩 니업 운동 완료", "2025-10-26 18:30:00"),
-                    MileageHistoryItem("사용", -150, "'니푸쉬업' 운동 구매", "2025-10-26 10:20:00"),
-                    MileageHistoryItem("적립", 75, "푸시업 운동 완료", "2025-10-25 14:45:00"),
-                    MileageHistoryItem("적립", 100, "일일 퀘스트 완료", "2025-10-25 20:00:00"),
-                    MileageHistoryItem("사용", -200, "'힙쓰러스트' 운동 구매", "2025-10-24 11:30:00"),
-                    MileageHistoryItem("적립", 50, "굿모닝 운동 완료", "2025-10-24 09:10:00"),
-                    MileageHistoryItem("적립", 100, "출석체크 미션 완료", "2025-10-24 08:00:00"),
-                    MileageHistoryItem("사용", -100, "'Y - Exercise' 운동 구매", "2025-10-23 15:00:00"),
-                    MileageHistoryItem("적립", 50, "크런치 운동 완료", "2025-10-23 19:20:00")
-                )
-            )
-        )
-    }
-
-    fun createMockMileagePurchase(exerciseName: String): MileagePurchaseResponse {
-        return MileagePurchaseResponse(
-            success = true,
-            result_code = 200,
-            message = "'$exerciseName' 운동이 성공적으로 구매되었습니다.",
-            data = MileagePurchaseData(new_balance_mileage = 12000)
-        )
-    }
-
-    fun createMockUserInfo(): UserInfoResponse {
-        return UserInfoResponse(
-            success = true,
-            result_code = 200,
-            message = "사용자 정보 조회 성공",
-            data = UserInfoData(
-                nickname = "운동왕김철수",
-                mileage = 1500,
-                email = "user@example.com",
-                birth_date = "1990-01-01"
-
-            )
-        )
-    }
-    fun createMockDailyQuests(): DailyQuestsResponse {
-        return DailyQuestsResponse(
-            success = true,
-            result_code = 200,
-            message = "일일 퀘스트 조회 성공",
-            data = DailyQuestsData(
-                quests = listOf(
-                    DailyQuest(
-                        quest_id = 1,
-                        title = "앱 접속하기",
-                        description = "오늘 앱에 접속",
-                        reward = 10,
-                        is_completed = true,
-                        progress = 1,
-                        required = 1
-                    ),
-                    DailyQuest(
-                        quest_id = 2,
-                        title = "운동 2회 완료",
-                        description = "임의 운동 2회 완료하기",
-                        reward = 30,
-                        is_completed = false,
-                        progress = 0,
-                        required = 2
-                    ),
-                    DailyQuest(
-                        quest_id = 3,
-                        title = "선 자세 운동 하기",
-                        description = "선 자세 운동 1회 완료",
-                        reward = 20,
-                        is_completed = false,
-                        progress = 0,
-                        required = 1
-                    ),
-                    DailyQuest(
-                        quest_id = 4,
-                        title = "정확도 85% 이상",
-                        description = "운동 정확도 85% 이상 달성",
-                        reward = 50,
-                        is_completed = false,
-                        progress = 0,
-                        required = 1
-                    )
-                ),
-                total_earned_today = 10
-            )
-        )
-    }
-
-    fun createMockCompleteQuest(questId: Int, reward: Int): CompleteQuestResponse {
-        return CompleteQuestResponse(
-            success = true,
-            result_code = 200,
-            message = "퀘스트 완료! ${reward}P를 획득했습니다.",
-            data = CompleteQuestData(
-                new_balance_mileage = 1500 + reward,
-                earned_mileage = reward
-            )
         )
     }
 }
@@ -681,11 +391,7 @@ fun StartScreen(
                                                 LoginRequest(id, password)
                                             )
                                             if (response.success) {
-                                                val token = response.data?.get("access_token") as? String
-                                                RetrofitClient.accessToken = token
-                                                Log.d("Login", "Login success!")
-                                                Log.d("Login", "Token received: $token")  // 🔴 추가!
-                                                Log.d("Login", "Token saved: ${RetrofitClient.accessToken}")  // 🔴 추가!
+                                                RetrofitClient.accessToken = response.data?.get("access_token") as? String
                                             }
                                             response
                                         }
@@ -699,7 +405,7 @@ fun StartScreen(
                                         }
                                     } catch (e: Exception) {
                                         isLoading = false
-                                        errorMessage = "서버 연결에 실패했습니다: ${e.message}"
+                                        errorMessage = "서버 연결에 실패했습니다."
                                         showLoginFailDialog = true
                                     }
                                 }
@@ -1453,17 +1159,9 @@ fun FindIdScreen(onBack: () -> Unit) {
                                     errorMessage = response.message
                                     showErrorDialog = true
                                 }
-                            } catch (e: retrofit2.HttpException) {
-                                isLoading = false
-                                errorMessage = when (e.code()) {
-                                    400 -> "잘못된 요청입니다. 이메일을 확인해주세요."
-                                    404 -> "해당 이메일로 가입된 계정이 없습니다."
-                                    else -> "아이디 찾기에 실패했습니다 (${e.code()}): ${e.message()}"
-                                }
-                                showErrorDialog = true
                             } catch (e: Exception) {
                                 isLoading = false
-                                errorMessage = "서버 연결에 실패했습니다: ${e.message}"
+                                errorMessage = "서버 연결에 실패했습니다."
                                 showErrorDialog = true
                             }
                         }
@@ -1533,7 +1231,7 @@ fun FindIdScreen(onBack: () -> Unit) {
                                         RetrofitClient.createMockResponse(
                                             success = true,
                                             message = "아이디 확인 성공",
-                                            loginId = "user123"
+                                            loginId = "us***23"
                                         )
                                     } else {
                                         RetrofitClient.apiService.findIdVerify(
@@ -1546,37 +1244,15 @@ fun FindIdScreen(onBack: () -> Unit) {
                                     if (response.success && remainingTime > 0) {
                                         isEmailVerified = true
                                         remainingTime = 0
-                                        // login_id가 최상위에 있거나 data 안에 있을 수 있음
-                                        foundId = response.login_id
-                                            ?: response.data?.get("login_id") as? String
-                                                    ?: ""
-
-                                        if (foundId.isEmpty()) {
-                                            errorMessage = "아이디를 찾을 수 없습니다. 서버 응답을 확인해주세요."
-                                            showErrorDialog = true
-                                        } else {
-                                            showResultDialog = true
-                                        }
+                                        foundId = response.login_id ?: ""
+                                        showResultDialog = true
                                     } else {
-                                        errorMessage = if (remainingTime <= 0) {
-                                            "인증 시간이 만료되었습니다."
-                                        } else {
-                                            response.message
-                                        }
+                                        errorMessage = response.message
                                         showErrorDialog = true
                                     }
-                                } catch (e: retrofit2.HttpException) {
-                                    isLoading = false
-                                    errorMessage = when (e.code()) {
-                                        400 -> "잘못된 인증 코드입니다."
-                                        401 -> "인증 코드가 일치하지 않습니다."
-                                        404 -> "해당 이메일로 가입된 계정이 없습니다."
-                                        else -> "인증 코드 확인에 실패했습니다 (${e.code()}): ${e.message()}"
-                                    }
-                                    showErrorDialog = true
                                 } catch (e: Exception) {
                                     isLoading = false
-                                    errorMessage = "인증 코드 확인에 실패했습니다: ${e.message}"
+                                    errorMessage = "인증 코드 확인에 실패했습니다."
                                     showErrorDialog = true
                                 }
                             }
@@ -1667,8 +1343,6 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
     var loginId by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
-    var verifiedCode by remember { mutableStateOf<Int?>(null) }  // 인증 완료된 코드 저장
-    var resetToken by remember { mutableStateOf<String?>(null) }  // 비밀번호 재설정 토큰
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showSuccessDialog by remember { mutableStateOf(false) }
@@ -1770,17 +1444,9 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                                     errorMessage = response.message
                                     showErrorDialog = true
                                 }
-                            } catch (e: retrofit2.HttpException) {
-                                isLoading = false
-                                errorMessage = when (e.code()) {
-                                    400 -> "잘못된 요청입니다. 아이디와 이메일을 확인해주세요."
-                                    404 -> "일치하는 계정이 없습니다."
-                                    else -> "비밀번호 재설정 요청에 실패했습니다 (${e.code()}): ${e.message()}"
-                                }
-                                showErrorDialog = true
                             } catch (e: Exception) {
                                 isLoading = false
-                                errorMessage = "서버 연결에 실패했습니다: ${e.message}"
+                                errorMessage = "서버 연결에 실패했습니다."
                                 showErrorDialog = true
                             }
                         }
@@ -1849,8 +1515,7 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                                         kotlinx.coroutines.delay(800)
                                         RetrofitClient.createMockResponse(
                                             success = true,
-                                            message = "이메일 인증이 완료되었습니다.",
-                                            resetToken = "mock_reset_token_${System.currentTimeMillis()}"
+                                            message = "이메일 인증이 완료되었습니다."
                                         )
                                     } else {
                                         RetrofitClient.apiService.verifyPasswordResetEmail(
@@ -1864,54 +1529,13 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                                     if (response.success && remainingTime > 0) {
                                         isEmailVerified = true
                                         remainingTime = 0
-                                        verifiedCode = codeInt  // 인증 완료된 코드 저장
-
-                                        // 🔥 수정: 서버 응답에서 토큰을 찾아서 저장 (다양한 필드명 시도)
-                                        android.util.Log.d("PasswordReset", "서버 응답 데이터: ${response.data}")
-
-                                        resetToken = response.data?.get("reset_token") as? String
-                                            ?: response.data?.get("verification_token") as? String
-                                                    ?: response.data?.get("token") as? String
-                                                    ?: response.data?.get("auth_token") as? String
-                                                    ?: response.data?.get("access_token") as? String
-
-                                        // 토큰을 찾지 못한 경우 로그 (디버깅용)
-                                        if (resetToken == null) {
-                                            android.util.Log.w("PasswordReset",
-                                                "경고: 서버 응답에서 토큰을 찾을 수 없습니다. " +
-                                                        "response.data의 모든 키: ${response.data?.keys}")
-                                        } else {
-                                            android.util.Log.d("PasswordReset", "토큰 저장 완료")
-                                        }
                                     } else {
-                                        errorMessage = if (remainingTime <= 0) {
-                                            "인증 시간이 만료되었습니다."
-                                        } else {
-                                            response.message
-                                        }
+                                        errorMessage = response.message
                                         showErrorDialog = true
                                     }
-                                } catch (e: retrofit2.HttpException) {
-                                    isLoading = false
-                                    // 에러 응답 본문 확인 (디버깅용)
-                                    val errorBody = try {
-                                        e.response()?.errorBody()?.string()
-                                    } catch (ex: Exception) {
-                                        null
-                                    }
-                                    android.util.Log.e("PasswordReset", "HTTP 에러 (${e.code()}): $errorBody")
-
-                                    errorMessage = when (e.code()) {
-                                        400 -> "잘못된 인증 코드입니다."
-                                        401 -> "인증 코드가 일치하지 않습니다."
-                                        404 -> "일치하는 계정이 없습니다."
-                                        else -> "인증 코드 확인에 실패했습니다 (${e.code()}): ${e.message()}"
-                                    }
-                                    showErrorDialog = true
                                 } catch (e: Exception) {
                                     isLoading = false
-                                    android.util.Log.e("PasswordReset", "예외 발생", e)
-                                    errorMessage = "인증 코드 확인에 실패했습니다: ${e.message}"
+                                    errorMessage = "인증 코드 확인에 실패했습니다."
                                     showErrorDialog = true
                                 }
                             }
@@ -2002,8 +1626,6 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                         passwordError = "비밀번호가 일치하지 않습니다."
                     } else if (newPassword.length < 6) {
                         passwordError = "비밀번호는 6자 이상이어야 합니다."
-                    } else if (verifiedCode == null) {
-                        passwordError = "이메일 인증을 먼저 완료해주세요."
                     } else {
                         isLoading = true
                         scope.launch {
@@ -2015,73 +1637,23 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                                         message = "비밀번호가 성공적으로 변경되었습니다."
                                     )
                                 } else {
-                                    android.util.Log.d("PasswordReset",
-                                        "비밀번호 변경 요청 시작\n" +
-                                                "- 인증 코드: $verifiedCode\n" +
-                                                "- 아이디: $loginId\n" +
-                                                "- 이메일: $email\n" +
-                                                "- 새 비밀번호 길이: ${newPassword.length}")
-
                                     RetrofitClient.apiService.confirmPasswordReset(
-                                        loginId = loginId,              // Query로 전달!
-                                        email = email,                  // Query로 전달!
-                                        request = PasswordResetConfirmRequest(
-                                            newPassword = newPassword,
-                                            confirmPassword = confirmPassword
-                                        )
+                                        PasswordResetConfirmRequest(newPassword, confirmPassword),
+                                        loginId,
+                                        email
                                     )
                                 }
 
                                 isLoading = false
                                 if (response.success) {
-                                    android.util.Log.d("PasswordReset", "비밀번호 변경 성공!")
                                     showSuccessDialog = true
                                 } else {
-                                    android.util.Log.w("PasswordReset", "비밀번호 변경 실패: ${response.message}")
                                     errorMessage = response.message
                                     showErrorDialog = true
                                 }
-                            } catch (e: retrofit2.HttpException) {
-                                isLoading = false
-                                val responseBody = try {
-                                    e.response()?.errorBody()?.string() ?: ""
-                                } catch (ex: Exception) {
-                                    ""
-                                }
-
-                                android.util.Log.e("PasswordReset", "HTTP 에러 발생\n" +
-                                        "- 상태 코드: ${e.code()}\n" +
-                                        "- 응답 본문: $responseBody")
-
-                                errorMessage = when (e.code()) {
-                                    400 -> "잘못된 요청입니다. 입력 정보를 확인해주세요.\n\n서버 응답: $responseBody"
-                                    403 -> {
-                                        """
-        ⚠️ 권한 오류 (403)
-        
-        현재 상태:
-        • 인증 코드: ${if (verifiedCode != null) "있음 (값: $verifiedCode)" else "없음"}
-        • 아이디: $loginId
-        • 이메일: $email
-        
-        📋 문제:
-        이메일 인증 코드가 유효하지 않거나 만료되었습니다.
-        
-        💡 해결 방법:
-        1. 이메일 인증을 다시 진행해주세요
-        2. 인증 코드를 정확히 입력했는지 확인해주세요
-        
-        서버 응답: $responseBody
-        """.trimIndent()
-                                    }
-                                    404 -> "사용자를 찾을 수 없습니다.\n\n서버 응답: $responseBody"
-                                    else -> "비밀번호 변경 실패 (${e.code()})\n\n서버 응답: $responseBody"
-                                }
-                                showErrorDialog = true
                             } catch (e: Exception) {
                                 isLoading = false
-                                android.util.Log.e("PasswordReset", "예외 발생", e)
-                                errorMessage = "비밀번호 변경에 실패했습니다:\n${e.message}"
+                                errorMessage = "비밀번호 변경에 실패했습니다."
                                 showErrorDialog = true
                             }
                         }
@@ -2146,6 +1718,7 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
         )
     }
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -2211,146 +1784,6 @@ fun HomeScreen(
 
 @Composable
 fun HomeTab(onTabSelected: (Int) -> Unit) {
-    var userNickname by remember { mutableStateOf("사용자") }
-    var userMileage by remember { mutableStateOf(0) }
-    var isLoading by remember { mutableStateOf(true) }
-    var dailyQuests by remember { mutableStateOf<List<DailyQuest>>(emptyList()) }
-    var totalEarnedToday by remember { mutableStateOf(0) }
-    var isQuestsLoading by remember { mutableStateOf(true) }
-    var isCompletingQuest by remember { mutableStateOf(false) }
-    var showMileageRewardDialog by remember { mutableStateOf(false) }
-    var rewardAmount by remember { mutableStateOf(0) }
-    var showErrorDialog by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-
-    // 사용자 정보 로드
-    LaunchedEffect(Unit) {
-        scope.launch {
-            try {
-                val response = if (RetrofitClient.USE_MOCK_MODE) {
-                    kotlinx.coroutines.delay(500)
-                    RetrofitClient.createMockUserInfo()
-                } else {
-                    val token = RetrofitClient.accessToken
-                    if (token.isNullOrEmpty()) {
-                        Log.e("HomeTab", "토큰이 없습니다!")
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    Log.d("HomeTab", "사용자 정보 요청 시작")
-                    RetrofitClient.apiService.getUserInfo("Bearer $token")
-                }
-
-                if (response.success) {
-                    userNickname = response.data.nickname
-                    userMileage = response.data.mileage
-                    Log.d("HomeTab", "사용자 정보 로드 성공")
-                }
-                isLoading = false
-            } catch (e: retrofit2.HttpException) {
-                isLoading = false
-                Log.e("HomeTab", "HTTP 에러: ${e.code()}", e)
-                if (e.code() == 403 || e.code() == 401) {
-                    Log.w("HomeTab", "⚠️ 인증 에러 - Mock 데이터로 전환")
-                    userNickname = "운동왕김철수"
-                    userMileage = 1500
-                }
-            } catch (e: Exception) {
-                isLoading = false
-                Log.e("HomeTab", "사용자 정보 로드 실패", e)
-            }
-        }
-
-        // 일일 퀘스트 로드
-        scope.launch {
-            try {
-                val questsResponse = if (RetrofitClient.USE_MOCK_MODE) {
-                    kotlinx.coroutines.delay(300)
-                    RetrofitClient.createMockDailyQuests()
-                } else {
-                    val token = RetrofitClient.accessToken
-                    if (token.isNullOrEmpty()) {
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    Log.d("HomeTab", "일일 퀘스트 요청 시작")
-                    RetrofitClient.apiService.getDailyQuests("Bearer $token")
-                }
-
-                if (questsResponse.success) {
-                    dailyQuests = questsResponse.data.quests
-                    totalEarnedToday = questsResponse.data.total_earned_today
-                    Log.d("HomeTab", "퀘스트 로드 성공: ${dailyQuests.size}개")
-                }
-                isQuestsLoading = false
-            } catch (e: retrofit2.HttpException) {
-                isQuestsLoading = false
-                Log.e("HomeTab", "HTTP 에러: ${e.code()}", e)
-                if (e.code() == 403 || e.code() == 401) {
-                    Log.w("HomeTab", "⚠️ 인증 에러 - Mock 데이터로 전환")
-                }
-            } catch (e: Exception) {
-                isQuestsLoading = false
-                Log.e("HomeTab", "퀘스트 로드 실패", e)
-            }
-        }
-    }
-
-    // 퀘스트 완료 함수
-    fun completeQuest(quest: DailyQuest) {
-        if (quest.is_completed || quest.progress < quest.required) {
-            return
-        }
-
-        isCompletingQuest = true
-        scope.launch {
-            try {
-                val response = if (RetrofitClient.USE_MOCK_MODE) {
-                    kotlinx.coroutines.delay(800)
-                    RetrofitClient.createMockCompleteQuest(quest.quest_id, quest.reward)
-                } else {
-                    val token = RetrofitClient.accessToken ?: ""
-                    RetrofitClient.apiService.completeQuest(
-                        "Bearer $token",
-                        CompleteQuestRequest(quest.quest_id)
-                    )
-                }
-
-                isCompletingQuest = false
-                if (response.success) {
-                    userMileage = response.data.new_balance_mileage
-                    rewardAmount = response.data.earned_mileage
-
-                    dailyQuests = dailyQuests.map {
-                        if (it.quest_id == quest.quest_id) {
-                            it.copy(is_completed = true)
-                        } else {
-                            it
-                        }
-                    }
-                    totalEarnedToday += rewardAmount
-
-                    showMileageRewardDialog = true
-                } else {
-                    errorMessage = response.message
-                    showErrorDialog = true
-                }
-            } catch (e: retrofit2.HttpException) {
-                isCompletingQuest = false
-                errorMessage = when (e.code()) {
-                    400 -> "이미 완료된 퀘스트입니다."
-                    403 -> "퀘스트 조건을 만족하지 않았습니다."
-                    404 -> "퀘스트를 찾을 수 없습니다."
-                    else -> "퀘스트 완료에 실패했습니다 (${e.code()})"
-                }
-                showErrorDialog = true
-            } catch (e: Exception) {
-                isCompletingQuest = false
-                errorMessage = "퀘스트 완료에 실패했습니다: ${e.message}"
-                showErrorDialog = true
-            }
-        }
-    }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -2358,7 +1791,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 사용자 인사 카드
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2384,15 +1816,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                     ) {
                         Column {
                             Text("안녕하세요!", fontSize = 16.sp, color = Color.White.copy(alpha = 0.9f))
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text("${userNickname}님", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
+                            Text("운동왕김철수님", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                         Text("👤", fontSize = 56.sp)
                     }
@@ -2400,7 +1824,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
             }
         }
 
-        // 마일리지 카드
         item {
             Card(
                 onClick = { onTabSelected(2) },
@@ -2419,22 +1842,13 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                 ) {
                     Column {
                         Text("내 마일리지", fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("${String.format("%,d", userMileage)}P", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
+                        Text("1,500P", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     Text("💰", fontSize = 48.sp)
                 }
             }
         }
 
-        // 오늘의 운동 결과
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2484,7 +1898,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
             }
         }
 
-        // 일일 퀘스트 카드
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2504,259 +1917,24 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        if (!isQuestsLoading) {
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = AccentGreen.copy(alpha = 0.2f)
-                                ),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    "오늘 획득: +${totalEarnedToday}P",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentGreen,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    if (isQuestsLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(100.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    } else {
-                        dailyQuests.forEach { quest ->
-                            QuestItem(
-                                quest = quest,
-                                onClaimReward = { completeQuest(quest) },
-                                isCompleting = isCompletingQuest
-                            )
-                            if (quest != dailyQuests.last()) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("✅ 앱 접속하기 +10P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
+                    Text("⬜ 임의 운동 2회 완료 +30P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
+                    Text("⬜ 선 자세 운동 1회 하기 +20P", fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
-        }
-    }
-
-    // 마일리지 획득 다이얼로그
-    if (showMileageRewardDialog) {
-        AlertDialog(
-            onDismissRequest = { showMileageRewardDialog = false },
-            title = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("🎉", fontSize = 48.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("퀘스트 완료!", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                }
-            },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "+${rewardAmount}P",
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentGreen
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "마일리지를 획득했습니다!",
-                        fontSize = 16.sp,
-                        color = Color.Gray
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = LightGray
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            "현재 마일리지: ${String.format("%,d", userMileage)}P",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showMileageRewardDialog = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentGreen
-                    )
-                ) {
-                    Text("확인")
-                }
-            }
-        )
-    }
-
-    // 오류 다이얼로그
-    if (showErrorDialog) {
-        AlertDialog(
-            onDismissRequest = { showErrorDialog = false },
-            title = { Text("오류") },
-            text = { Text(errorMessage) },
-            confirmButton = {
-                TextButton(onClick = { showErrorDialog = false }) {
-                    Text("확인")
-                }
-            }
-        )
-    }
-}
-// ============================================
-// 🎯 QuestItem 컴포넌트 (HomeTab 다음에 추가)
-// ============================================
-
-@Composable
-fun QuestItem(
-    quest: DailyQuest,
-    onClaimReward: () -> Unit,
-    isCompleting: Boolean
-) {
-    val canClaim = quest.progress >= quest.required && !quest.is_completed
-    val progressPercentage = (quest.progress.toFloat() / quest.required.toFloat()).coerceIn(0f, 1f)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (quest.is_completed) AccentGreen.copy(alpha = 0.1f)
-                else if (canClaim) AccentYellow.copy(alpha = 0.1f)
-                else LightGray
-            )
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 아이콘
-            Text(
-                if (quest.is_completed) "✅" else if (canClaim) "🎁" else "⬜",
-                fontSize = 24.sp
-            )
-
-            // 퀘스트 정보
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    quest.title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (quest.is_completed) Color.Gray else Color.Black
-                )
-                Text(
-                    quest.description,
-                    fontSize = 12.sp,
-                    color = Color.Gray
-                )
-
-                // 진행도 바
-                if (!quest.is_completed) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color.Gray.copy(alpha = 0.2f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(progressPercentage)
-                                .background(
-                                    if (canClaim) AccentGreen else PrimaryBlue
-                                )
-                        )
-                    }
-                    Text(
-                        "${quest.progress}/${quest.required}",
-                        fontSize = 10.sp,
-                        color = Color.Gray,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-        }
-
-        // 보상 버튼
-        if (quest.is_completed) {
-            Text(
-                "완료",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = AccentGreen
-            )
-        } else if (canClaim) {
-            Button(
-                onClick = onClaimReward,
-                enabled = !isCompleting,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentGreen
-                ),
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                if (isCompleting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = Color.White,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("+${quest.reward}P", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        } else {
-            Text(
-                "+${quest.reward}P",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Gray
-            )
         }
     }
 }
+
 @Composable
 fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> Unit) {
     var expandedCategory by remember { mutableStateOf<String?>(null) }
     var exerciseList by remember { mutableStateOf<List<ExerciseData>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf("") }
-    var showErrorDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val token = RetrofitClient.accessToken
-    Log.d("ExerciseList", "🔑 사용 중인 토큰: $token")
-    if (token.isNullOrEmpty()) {
-        Log.e("ExerciseList", "토큰이 없습니다!")
-        throw Exception("토큰이 없습니다.")
-    }
-    Log.d("ExerciseList", "API 호출 시작")
+
     LaunchedEffect(Unit) {
         scope.launch {
             try {
@@ -2764,58 +1942,15 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                     kotlinx.coroutines.delay(500)
                     RetrofitClient.createMockExerciseList()
                 } else {
-                    val token = RetrofitClient.accessToken
-                    Log.d("ExerciseList", "🔑 토큰: $token")
-                    if (token.isNullOrEmpty()) {
-                        Log.e("ExerciseList", "토큰이 없습니다!")
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    Log.d("ExerciseList", "API 호출 시작")
+                    val token = RetrofitClient.accessToken ?: ""
                     RetrofitClient.apiService.getExercises("Bearer $token")
                 }
 
-                Log.d("ExerciseList", "API Response - success: ${response.success}, result_code: ${response.result_code}")
-                Log.d("ExerciseList", "Total exercises received: ${response.exercises.size}")
-
                 if (response.success) {
-                    response.exercises.forEach {
-                        Log.d("ExerciseList", "Exercise: ${it.name}, category: ${it.category}, is_locked: ${it.is_locked}")
-                    }
-                    exerciseList = response.exercises.map { exercise ->
-                        exercise.copy(
-                            category = when (exercise.category.uppercase()) {
-                                "STAND" -> "선 자세"
-                                "LIE" -> "누운 자세"
-                                "PRONE" -> "엎드린 자세"
-                                else -> exercise.category
-                            }
-                        )
-                    }
-                    Log.d("ExerciseList", "Exercise list updated with ${exerciseList.size} exercises")
-                } else {
-                    Log.e("ExerciseList", "Failed to get exercises: ${response.message}")
-                    errorMessage = "운동 목록을 불러오는데 실패했습니다"
-                    showErrorDialog = true
+                    exerciseList = response.exercises
                 }
                 isLoading = false
-            } catch (e: retrofit2.HttpException) {
-                Log.e("ExerciseList", "HTTP 에러: ${e.code()}", e)
-                isLoading = false
-                if (e.code() == 403 || e.code() == 401) {
-                    Log.w("ExerciseList", "⚠️ 인증 에러 - Mock 데이터로 전환")
-                    exerciseList = RetrofitClient.createMockExerciseList().exercises
-                } else {
-                    errorMessage = when (e.code()) {
-                        404 -> "서버를 찾을 수 없습니다."
-                        500 -> "서버 오류가 발생했습니다."
-                        else -> "네트워크 오류 (${e.code()})"
-                    }
-                    showErrorDialog = true
-                }
             } catch (e: Exception) {
-                Log.e("ExerciseList", "Exception: ${e.message}", e)
-                errorMessage = "운동 목록을 불러오는데 실패했습니다"
-                showErrorDialog = true
                 isLoading = false
             }
         }
@@ -2850,101 +1985,101 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 🔥 수정: forEach 대신 items() 사용
-            items(exercisesByCategory.entries.toList()) { (category, exercises) ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    expandedCategory = if (expandedCategory == category) null else category
-                                }
-                                .background(
-                                    categoryColors[category]?.copy(alpha = 0.15f) ?: Color.Gray.copy(alpha = 0.15f)
-                                )
-                                .padding(20.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+            exercisesByCategory.forEach { (category, exercises) ->
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        )
+                    ) {
+                        Column {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        expandedCategory = if (expandedCategory == category) null else category
+                                    }
+                                    .background(
+                                        categoryColors[category]?.copy(alpha = 0.15f) ?: Color.Gray.copy(alpha = 0.15f)
+                                    )
+                                    .padding(20.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        categoryEmojis[category] ?: "",
+                                        fontSize = 32.sp
+                                    )
+                                    Text(
+                                        category,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = categoryColors[category] ?: Color.Gray
+                                    )
+                                }
                                 Text(
-                                    categoryEmojis[category] ?: "",
-                                    fontSize = 32.sp
-                                )
-                                Text(
-                                    category,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = categoryColors[category] ?: Color.Gray
+                                    if (expandedCategory == category) "▲" else "▼",
+                                    fontSize = 18.sp,
+                                    color = Color.Gray
                                 )
                             }
-                            Text(
-                                if (expandedCategory == category) "▲" else "▼",
-                                fontSize = 18.sp,
-                                color = Color.Gray
-                            )
-                        }
 
-
-                        if (expandedCategory == category) {
-                            LazyRow(
-                                modifier = Modifier.padding(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                items(exercises) { exercise ->
-                                    Card(
-                                        onClick = {
-                                            if (exercise.is_locked) {
-                                                onTabSelected(2)
-                                            } else {
-                                                onExerciseClick(exercise.name)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .width(140.dp)
-                                            .height(120.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (exercise.is_locked)
-                                                Color.Gray.copy(alpha = 0.3f)
-                                            else
-                                                categoryColors[category]?.copy(alpha = 0.2f) ?: Color.Gray.copy(alpha = 0.2f)
-                                        )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally
-                                            ) {
+                            if (expandedCategory == category) {
+                                LazyRow(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(exercises) { exercise ->
+                                        Card(
+                                            onClick = {
                                                 if (exercise.is_locked) {
-                                                    Text("🔒", fontSize = 36.sp)
+                                                    onTabSelected(2)
+                                                } else {
+                                                    onExerciseClick(exercise.name)
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .width(140.dp)
+                                                .height(120.dp),
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (exercise.is_locked)
+                                                    Color.Gray.copy(alpha = 0.3f)
+                                                else
+                                                    categoryColors[category]?.copy(alpha = 0.2f) ?: Color.Gray.copy(alpha = 0.2f)
+                                            )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    if (exercise.is_locked) {
+                                                        Text("🔒", fontSize = 36.sp)
+                                                        Text(
+                                                            "${exercise.unlock_cost}P",
+                                                            fontSize = 16.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = AccentOrange
+                                                        )
+                                                    }
                                                     Text(
-                                                        "${exercise.unlock_cost}P",
-                                                        fontSize = 16.sp,
+                                                        exercise.name,
+                                                        fontSize = 14.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = AccentOrange
+                                                        color = if (exercise.is_locked) Color.Gray else Color.Black,
+                                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                                     )
                                                 }
-                                                Text(
-                                                    exercise.name,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (exercise.is_locked) Color.Gray else Color.Black,
-                                                    modifier = Modifier.padding(horizontal = 8.dp),
-                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                                )
                                             }
                                         }
                                     }
@@ -2956,10 +2091,7 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
             }
         }
     }
-
 }
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -3162,170 +2294,33 @@ fun CompetitionVideoSelectScreen(
 
 @Composable
 fun MileageTab(onExerciseClick: (String) -> Unit) {
-
     var showHistoryDialog by remember { mutableStateOf(false) }
     var showUnlockDialog by remember { mutableStateOf(false) }
     var selectedExercise by remember { mutableStateOf("") }
-    var selectedExerciseId by remember { mutableStateOf(0) }
     var exerciseList by remember { mutableStateOf<List<ExerciseData>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
-    var mileageHistory by remember { mutableStateOf<List<MileageHistoryItem>>(emptyList()) }
-    var currentMileage by remember { mutableStateOf(0) }
-    var isHistoryLoading by remember { mutableStateOf(false) }
-    var isPurchasing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
-    var showErrorDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         scope.launch {
             try {
-                // 사용자 정보 가져오기
-                val userInfoResponse = if (RetrofitClient.USE_MOCK_MODE) {
-                    kotlinx.coroutines.delay(300)
-                    RetrofitClient.createMockUserInfo()
-                } else {
-                    val token = RetrofitClient.accessToken
-                    if (token.isNullOrEmpty()) {
-                        Log.w("MileageTab", "토큰이 없습니다!")
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    Log.d("MileageTab", "사용자 정보 요청")
-                    RetrofitClient.apiService.getUserInfo("Bearer $token")
-                }
-
-                if (userInfoResponse.success) {
-                    currentMileage = userInfoResponse.data.mileage
-                    Log.d("MileageTab", "마일리지: $currentMileage")
-                } else {
-                    Log.w("MileageTab", "사용자 정보 로드 실패 - Mock 데이터 사용")
-                    currentMileage = 1500
-                }
-
-                // 운동 목록 가져오기
                 val response = if (RetrofitClient.USE_MOCK_MODE) {
                     kotlinx.coroutines.delay(500)
                     RetrofitClient.createMockExerciseList()
                 } else {
-                    val token = RetrofitClient.accessToken
-                    Log.d("MileageTab", "🔑 토큰: $token")
-                    if (token.isNullOrEmpty()) {
-                        throw Exception("토큰이 없습니다.")
-                    }
+                    val token = RetrofitClient.accessToken ?: ""
                     RetrofitClient.apiService.getExercises("Bearer $token")
                 }
 
-                Log.d("MileageTab", "API Response - success: ${response.success}, result_code: ${response.result_code}")
-                Log.d("MileageTab", "Total exercises received: ${response.exercises.size}")
-
                 if (response.success) {
-                    // 🔥 카테고리 변환 로직 추가
-                    val allExercises = response.exercises.map { exercise ->
-                        exercise.copy(
-                            category = when (exercise.category.uppercase()) {
-                                "STAND" -> "선 자세"
-                                "LIE" -> "누운 자세"
-                                "PRONE" -> "엎드린 자세"
-                                else -> exercise.category
-                            }
-                        )
-                    }
-
-                    // 변환된 데이터에서 잠긴 운동만 필터링
-                    exerciseList = allExercises.filter { it.is_locked }
-
-                    Log.d("MileageTab", "✅ 전체 운동: ${allExercises.size}개")
-                    Log.d("MileageTab", "✅ 잠긴 운동: ${exerciseList.size}개")
-
-                    exerciseList.forEach {
-                        Log.d("MileageTab", "운동: ${it.name}, 카테고리: ${it.category}, 가격: ${it.unlock_cost}")
-                    }
-
-                    if (exerciseList.isEmpty()) {
-                        Log.w("MileageTab", "No locked exercises found! All exercises are unlocked.")
-                    }
-
-                } else {
-                    Log.e("MileageTab", "Failed to get exercises: ${response.message}")
-                    errorMessage = "데이터를 불러오는데 실패했습니다"
-                    showErrorDialog = true
+                    exerciseList = response.exercises.filter { it.is_locked }
                 }
                 isLoading = false
-            } catch (e: retrofit2.HttpException) {
-                Log.e("MileageTab", "HTTP Exception: ${e.code()}", e)
-                isLoading = false
-                if (e.code() == 403 || e.code() == 401) {
-                    Log.w("MileageTab", "⚠️ 인증 에러 - Mock 데이터로 전환")
-                    currentMileage = 1500
-                    exerciseList = RetrofitClient.createMockExerciseList()
-                        .exercises.filter { it.is_locked }
-                    Log.d("MileageTab", "✅ 잠긴 운동: ${exerciseList.size}개")
-                } else {
-                    errorMessage = when (e.code()) {
-                        404 -> "서버를 찾을 수 없습니다."
-                        500 -> "서버 오류가 발생했습니다."
-                        else -> "네트워크 오류 (${e.code()})"
-                    }
-                    showErrorDialog = true
-                }
             } catch (e: Exception) {
-                Log.e("MileageTab", "Exception: ${e.message}", e)
-                errorMessage = "데이터를 불러오는데 실패했습니다"
-                showErrorDialog = true
                 isLoading = false
             }
         }
     }
-    // 마일리지 내역 불러오기
-    fun loadMileageHistory() {
-        scope.launch {
-            isHistoryLoading = true
-            try {
-                val response = if (RetrofitClient.USE_MOCK_MODE) {
-                    kotlinx.coroutines.delay(500)
-                    RetrofitClient.createMockMileageHistory()
-                } else {
-                    val token = RetrofitClient.accessToken
-                    if (token.isNullOrEmpty()) {
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    Log.d("MileageHistory", "마일리지 내역 요청")
-                    RetrofitClient.apiService.getMileageHistory("Bearer $token")
-                }
-
-                Log.d("MileageHistory", "API Response - success: ${response.success}, result_code: ${response.result_code}")
-
-                if (response.success) {
-                    mileageHistory = response.data.mileage_history
-                    Log.d("MileageHistory", "History loaded: ${mileageHistory.size} items")
-                } else {
-                    Log.e("MileageHistory", "Failed: ${response.message}")
-                }
-                isHistoryLoading = false
-            } catch (e: retrofit2.HttpException) {
-                isHistoryLoading = false
-                val errorBody = e.response()?.errorBody()?.string()
-                Log.e("MileageHistory", "HTTP Error ${e.code()}: $errorBody")
-                if (e.code() == 403 || e.code() == 401) {
-                    Log.w("MileageHistory", "⚠️ 인증 에러 - Mock 데이터로 전환")
-                    mileageHistory = RetrofitClient.createMockMileageHistory()
-                        .data.mileage_history
-                } else {
-                    errorMessage = when (e.code()) {
-                        404 -> "마일리지 내역을 찾을 수 없습니다."
-                        else -> "마일리지 내역 로드 실패 (${e.code()})"
-                    }
-                    showErrorDialog = true
-                }
-            } catch (e: Exception) {
-                isHistoryLoading = false
-                errorMessage = "마일리지 내역을 불러오는데 실패했습니다"
-                showErrorDialog = true
-                Log.e("MileageHistory", "Exception: ${e.message}", e)
-            }
-        }
-    }
-
 
     val mileageHistoryList = listOf(
         MileageHistory("2024.12.01", 50, "획득", "운동 완료"),
@@ -3362,15 +2357,7 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("내 마일리지", fontSize = 18.sp, color = Color.White.copy(alpha = 0.9f))
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = Color.White,
-                            strokeWidth = 3.dp
-                        )
-                    } else {
-                        Text("${String.format("%,d", currentMileage)}P", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+                    Text("1,500P", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -3393,7 +2380,6 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                     Card(
                         onClick = {
                             selectedExercise = exercise.name
-                            selectedExerciseId = exercise.exercise_id
                             showUnlockDialog = true
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -3421,10 +2407,7 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
         }
 
         OutlinedButton(
-            onClick = {
-                loadMileageHistory()
-                showHistoryDialog = true
-            },
+            onClick = { showHistoryDialog = true },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -3442,45 +2425,27 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
             onDismissRequest = { showHistoryDialog = false },
             title = { Text("마일리지 내역") },
             text = {
-                if (isHistoryLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(if (mileageHistory.isNotEmpty()) mileageHistory else mileageHistoryList.map {
-                            MileageHistoryItem(
-                                type = it.type,
-                                amount = it.amount,
-                                reason = it.description,
-                                date = it.date
-                            )
-                        }) { history ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text(history.date, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    Text(history.reason, fontSize = 12.sp, color = Color.Gray)
-                                }
-                                Text(
-                                    if (history.amount > 0) "+${history.amount}P" else "${history.amount}P",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (history.amount > 0) AccentGreen else Color.Red
-                                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(mileageHistoryList) { history ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(history.date, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(history.description, fontSize = 12.sp, color = Color.Gray)
                             }
-                            Divider()
+                            Text(
+                                if (history.amount > 0) "+${history.amount}P" else "${history.amount}P",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (history.amount > 0) AccentGreen else Color.Red
+                            )
                         }
+                        Divider()
                     }
                 }
             },
@@ -3496,74 +2461,18 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
         AlertDialog(
             onDismissRequest = { showUnlockDialog = false },
             title = { Text("운동 해금") },
-            text = {
-                val exercise = exerciseList.find { it.exercise_id == selectedExerciseId }
-                Text("$selectedExercise 운동을 ${exercise?.unlock_cost ?: 0}P에 해금하시겠습니까?")
-            },
+            text = { Text("$selectedExercise 운동을 해금하시겠습니까?") },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        isPurchasing = true
-                        scope.launch {
-                            try {
-                                val response = if (RetrofitClient.USE_MOCK_MODE) {
-                                    kotlinx.coroutines.delay(1000)
-                                    RetrofitClient.createMockMileagePurchase(selectedExercise)
-                                } else {
-                                    val token = RetrofitClient.accessToken ?: ""
-                                    RetrofitClient.apiService.spendMileage(  // purchaseExercise → spendMileage
-                                        "Bearer $token",
-                                        MileagePurchaseRequest(selectedExerciseId)
-                                    )
-                                }
-
-                                isPurchasing = false
-                                if (response.success) {
-                                    currentMileage = response.data.new_balance_mileage
-                                    exerciseList = exerciseList.filter { it.exercise_id != selectedExerciseId }
-                                    showUnlockDialog = false
-                                    onExerciseClick(selectedExercise)
-                                } else {
-                                    errorMessage = response.message
-                                    showErrorDialog = true
-                                    showUnlockDialog = false
-                                }
-                            } catch (e: Exception) {
-                                isPurchasing = false
-                                errorMessage = "운동 해금에 실패했습니다: ${e.message}"
-                                showErrorDialog = true
-                                showUnlockDialog = false
-                            }
-                        }
-                    },
-                    enabled = !isPurchasing
-                ) {
-                    if (isPurchasing) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp))
-                    } else {
-                        Text("해금")
-                    }
+                TextButton(onClick = {
+                    showUnlockDialog = false
+                    onExerciseClick(selectedExercise)
+                }) {
+                    Text("해금")
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showUnlockDialog = false },
-                    enabled = !isPurchasing
-                ) {
+                TextButton(onClick = { showUnlockDialog = false }) {
                     Text("취소")
-                }
-            }
-        )
-    }
-
-    if (showErrorDialog) {
-        AlertDialog(
-            onDismissRequest = { showErrorDialog = false },
-            title = { Text("오류") },
-            text = { Text(errorMessage) },
-            confirmButton = {
-                TextButton(onClick = { showErrorDialog = false }) {
-                    Text("확인")
                 }
             }
         )
