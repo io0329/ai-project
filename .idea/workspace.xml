@@ -6,9 +6,28 @@
   <component name="ChangeListManager">
     <list default="true" id="03db1afa-0257-4506-a489-f30bbc97fb90" name="변경" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+<<<<<<< Updated upstream
       <change beforePath="$PROJECT_DIR$/services/admin-web/src/App.js" beforeDir="false" afterPath="$PROJECT_DIR$/services/admin-web/src/App.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/services/admin-web/src/components/ExerciseDetailModal.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/services/admin-web/src/components/ExerciseDetailModal.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/services/admin-web/src/pages/ExerciseManagementPage.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/services/admin-web/src/pages/ExerciseManagementPage.jsx" afterDir="false" />
+=======
+      <change beforePath="$PROJECT_DIR$/services/admin-web/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/services/admin-web/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/admin-web/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/services/admin-web/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/executionHistory/executionHistory.bin" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/executionHistory/executionHistory.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/executionHistory/executionHistory.lock" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/executionHistory/executionHistory.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/fileHashes/fileHashes.bin" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/fileHashes/fileHashes.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/fileHashes/fileHashes.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/fileHashes/resourceHashesCache.bin" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/8.14.3/fileHashes/resourceHashesCache.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/buildOutputCleanup/buildOutputCleanup.lock" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/buildOutputCleanup/buildOutputCleanup.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/buildOutputCleanup/outputFiles.bin" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/buildOutputCleanup/outputFiles.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/.gradle/file-system.probe" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/.gradle/file-system.probe" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/build/reports/problems/problems-report.html" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/build/reports/problems/problems-report.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/build/resources/main/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/build/resources/main/application.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/build/tmp/compileJava/previous-compilation-data.bin" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/build/tmp/compileJava/previous-compilation-data.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/backend-api/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/services/backend-api/src/main/resources/application.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/mobile-app/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/services/mobile-app/.idea/gradle.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/mobile-app/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/services/mobile-app/.idea/misc.xml" afterDir="false" />
+>>>>>>> Stashed changes
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -36,6 +55,7 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
+<<<<<<< Updated upstream
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
     "RunOnceActivity.ShowReadmeOnStart": "true",
@@ -44,6 +64,16 @@
     "git-widget-placeholder": "main",
     "last_opened_file_path": "D:/GC/local3/ai-proejct",
     "settings.editor.selected.configurable": "configurable.group.language"
+=======
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/GC/ato/ai-proejct&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;configurable.group.language&quot;
+>>>>>>> Stashed changes
   }
 }]]></component>
   <component name="RecentsManager">
