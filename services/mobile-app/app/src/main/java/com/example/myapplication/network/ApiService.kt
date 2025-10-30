@@ -62,22 +62,46 @@ interface ApiService {
         @Query("category") category: String? = null
     ): ExerciseListResponse
 
+    // ▼▼▼▼▼▼ 4개 API 함수 (수정/추가) ▼▼▼▼▼▼
+
+    /**
+     * 1. 현재 내 마일리지 조회 (GET /api/users/me/mileage)
+     * (기존 getUserInfo 대신 사용)
+     */
+    @GET("api/users/me/mileage")
+    suspend fun getMyMileage(
+        @Header("Authorization") token: String // 수동 헤더 전달
+    ): CurrentMileageResponse // 👈 2단계에서 Dto.kt에 추가할 클래스
+
+    /**
+     * 2. 마일리지 내역(장부) 조회 (GET /api/users/me/mileage_ledger)
+     * (이미 사용 중이시지만, 헤더 파라미터가 정확한지 확인)
+     */
+    @GET("api/users/me/mileage_ledger")
+    suspend fun getMileageHistory(
+        @Header("Authorization") token: String
+    ): MileageHistoryResponse // 👈 Dto.kt에 이미 있는 클래스
+
+    /**
+     * 3. 마일리지 상점 조회 (GET /api/users/me/mileage_shop)
+     * (기존 getExercises 대신 사용)
+     */
     @GET("api/users/me/mileage_shop")
     suspend fun getMileageShop(
         @Header("Authorization") token: String
-    ): MileageShopResponse
+    ): MileageShopResponse // 👈 2단계에서 Dto.kt에서 수정할 클래스
 
-    @GET("api/users/me/mileage_ledger")  // POST → GET, history → mileage_ledger
-    suspend fun getMileageHistory(
-        @Header("Authorization") token: String,
-        @Query("page") page: Int = 1
-    ): MileageHistoryResponse
-
-    @POST("api/users/me/mileage/spend")  // purchase → spend
-    suspend fun spendMileage(  // 함수명 변경
-        @Header("Authorization") token: String,
+    /**
+     * 4. 마일리지 사용 (POST /api/users/me/mileage/spend)
+     * (이미 사용 중이시지만, 헤더 파라미터가 정확한지 확인)
+     */
+    @POST("api/users/me/mileage/spend")
+    suspend fun spendMileage(
+        @Header("Authorization") token: String, // 수동 헤더 전달
         @Body request: MileagePurchaseRequest
-    ): MileagePurchaseResponse
+    ): MileagePurchaseResponse // 👈 Dto.kt에 이미 있는 클래스
+
+    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
     @GET("api/users/me/quests/daily")
     suspend fun getDailyQuests(
         @Header("Authorization") token: String
@@ -88,4 +112,5 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body request: CompleteQuestRequest
     ): CompleteQuestResponse
+
 }

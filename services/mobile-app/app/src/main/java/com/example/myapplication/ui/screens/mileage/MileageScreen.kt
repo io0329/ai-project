@@ -51,7 +51,7 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
     var showUnlockDialog by remember { mutableStateOf(false) }
     var selectedExercise by remember { mutableStateOf("") }
     var selectedExerciseId by remember { mutableStateOf(0) }
-    var exerciseList by remember { mutableStateOf<List<ExerciseData>>(emptyList()) }
+    var exerciseList by remember { mutableStateOf<List<MileageShopItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var mileageHistory by remember { mutableStateOf<List<MileageHistoryItem>>(emptyList()) }
     var currentMileage by remember { mutableStateOf(0) }
@@ -65,69 +65,55 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
         scope.launch {
             try {
                 // 사용자 정보 가져오기
-                val userInfoResponse = if (RetrofitClient.USE_MOCK_MODE) {
+                val mileageResponse = if (RetrofitClient.USE_MOCK_MODE) {
                     kotlinx.coroutines.delay(300)
                     RetrofitClient.createMockUserInfo()
+                    CurrentMileageResponse(
+                        success = true,
+                        result_code = 200,
+                        message = "Mock mileage",
+                        data = CurrentMileageData(mileage = 1500) // Mock 마일리지
+                    )
                 } else {
-                    val token = RetrofitClient.accessToken
-                    if (token.isNullOrEmpty()) {
-                        Log.w("MileageTab", "토큰이 없습니다!")
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    Log.d("MileageTab", "사용자 정보 요청")
-                    RetrofitClient.apiService.getUserInfo("Bearer $token")
+                    val token = RetrofitClient.accessToken ?: throw Exception("토큰이 없습니다.")
+                    Log.d("MileageTab", "1. 마일리지 정보 요청")
+                    RetrofitClient.apiService.getMyMileage("Bearer $token") // 👈 1번 API
                 }
 
-                if (userInfoResponse.success) {
-                    currentMileage = userInfoResponse.data.mileage
+                if (mileageResponse.success) {
+                    currentMileage = mileageResponse.data?.mileage ?: 0 // 👈 새 응답 DTO 사용
                     Log.d("MileageTab", "마일리지: $currentMileage")
                 } else {
-                    Log.w("MileageTab", "사용자 정보 로드 실패 - Mock 데이터 사용")
-                    currentMileage = 1500
+                    Log.w("MileageTab", "마일리지 로드 실패 - Mock 데이터 사용")
+                    currentMileage = 1500 // 👈 Mock 대체
                 }
 
-                // 운동 목록 가져오기
                 val response = if (RetrofitClient.USE_MOCK_MODE) {
                     kotlinx.coroutines.delay(500)
-                    RetrofitClient.createMockExerciseList()
+                    // Mock 함수도 Dto.kt에 맞춰 새로 만들거나 수정해야 함
+                    RetrofitClient.createMockMileageShop() // (예시)
                 } else {
-                    val token = RetrofitClient.accessToken
-                    Log.d("MileageTab", "🔑 토큰: $token")
-                    if (token.isNullOrEmpty()) {
-                        throw Exception("토큰이 없습니다.")
-                    }
-                    RetrofitClient.apiService.getExercises("Bearer $token")
+                    val token = RetrofitClient.accessToken ?: throw Exception("토큰이 없습니다.")
+                    Log.d("MileageTab", "3. 마일리지 상점 요청")
+                    RetrofitClient.apiService.getMileageShop("Bearer $token") // 👈 3번 API
                 }
 
-                Log.d("MileageTab", "API Response - success: ${response.success}, result_code: ${response.result_code}")
-                Log.d("MileageTab", "Total exercises received: ${response.exercises.size}")
+                Log.d("MileageTab", "API Response - success: ${response.success}")
 
                 if (response.success) {
                     // 🔥 카테고리 변환 로직 추가
-                    val allExercises = response.exercises.map { exercise ->
-                        exercise.copy(
-                            category = when (exercise.category.uppercase()) {
+                    val shopItems = response.data.mileage_shop
+                    exerciseList = shopItems.map { item ->
+                        item.copy(
+                            category = when (item.category?.uppercase()) {
                                 "STAND" -> "선 자세"
                                 "LIE" -> "누운 자세"
                                 "PRONE" -> "엎드린 자세"
-                                else -> exercise.category
+                                else -> item.category
                             }
                         )
                     }
-
-                    // 변환된 데이터에서 잠긴 운동만 필터링
-                    exerciseList = allExercises.filter { it.is_locked }
-
-                    Log.d("MileageTab", "✅ 전체 운동: ${allExercises.size}개")
-                    Log.d("MileageTab", "✅ 잠긴 운동: ${exerciseList.size}개")
-
-                    exerciseList.forEach {
-                        Log.d("MileageTab", "운동: ${it.name}, 카테고리: ${it.category}, 가격: ${it.unlock_cost}")
-                    }
-
-                    if (exerciseList.isEmpty()) {
-                        Log.w("MileageTab", "No locked exercises found! All exercises are unlocked.")
-                    }
+                    Log.d("MileageTab", "✅ 상점 운동: ${exerciseList.size}개")
 
                 } else {
                     Log.e("MileageTab", "Failed to get exercises: ${response.message}")
@@ -141,8 +127,8 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                 if (e.code() == 403 || e.code() == 401) {
                     Log.w("MileageTab", "⚠️ 인증 에러 - Mock 데이터로 전환")
                     currentMileage = 1500
-                    exerciseList = RetrofitClient.createMockExerciseList()
-                        .exercises.filter { it.is_locked }
+                    exerciseList = RetrofitClient.createMockMileageShop()
+                        .data.mileage_shop
                     Log.d("MileageTab", "✅ 잠긴 운동: ${exerciseList.size}개")
                 } else {
                     errorMessage = when (e.code()) {
@@ -210,14 +196,6 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
         }
     }
 
-
-    val mileageHistoryList = listOf(
-        MileageHistory("2024.12.01", 50, "획득", "운동 완료"),
-        MileageHistory("2024.12.03", 50, "획득", "운동 완료"),
-        MileageHistory("2024.12.05", -100, "사용", "Y - Exercise 해금"),
-        MileageHistory("2024.12.07", 30, "획득", "일일 퀘스트 완료")
-    )
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -273,11 +251,12 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(exerciseList) { exercise ->
+                // (수정) items(exerciseList)
+                items(exerciseList) { exercise -> // 👈 exercise는 이제 MileageShopItem 타입
                     Card(
                         onClick = {
-                            selectedExercise = exercise.name
-                            selectedExerciseId = exercise.exercise_id
+                            selectedExercise = exercise.name ?:"" // 👈 Dto.kt에서 수정한 'name' 필드
+                            selectedExerciseId = exercise.exercise_id ?: -1 // 👈 Dto.kt에서 추가한 'exercise_id' 필드
                             showUnlockDialog = true
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -295,9 +274,9 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("🔒", fontSize = 28.sp, modifier = Modifier.padding(end = 12.dp))
-                                Text(exercise.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(exercise.name ?:"이름 없음", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text("${exercise.unlock_cost}P", fontSize = 20.sp, color = AccentOrange, fontWeight = FontWeight.Bold)
+                            Text("${exercise.cost}P", fontSize = 20.sp, color = AccentOrange, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -321,6 +300,8 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
         }
     }
 
+    // MileageScreen.kt 파일에서 이 부분을 찾아 통째로 교체하세요.
+
     if (showHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showHistoryDialog = false },
@@ -340,23 +321,19 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(if (mileageHistory.isNotEmpty()) mileageHistory else mileageHistoryList.map {
-                            MileageHistoryItem(
-                                type = it.type,
-                                amount = it.amount,
-                                reason = it.description,
-                                date = it.date
-                            )
-                        }) { history ->
+                        // 👇 (수정) API로 받아온 mileageHistory 변수만 사용합니다.
+                        items(mileageHistory) { history ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column {
+                                    // 👇 (수정) Dto.kt에 정의된 'date', 'reason' 필드 사용
                                     Text(history.date, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     Text(history.reason, fontSize = 12.sp, color = Color.Gray)
                                 }
                                 Text(
+                                    // 👇 (수정) Dto.kt에 정의된 'amount' 필드 사용
                                     if (history.amount > 0) "+${history.amount}P" else "${history.amount}P",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
@@ -382,7 +359,7 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
             title = { Text("운동 해금") },
             text = {
                 val exercise = exerciseList.find { it.exercise_id == selectedExerciseId }
-                Text("$selectedExercise 운동을 ${exercise?.unlock_cost ?: 0}P에 해금하시겠습니까?")
+                Text("$selectedExercise 운동을 ${exercise?.cost ?: 0}P에 해금하시겠습니까?")
             },
             confirmButton = {
                 TextButton(

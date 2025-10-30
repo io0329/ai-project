@@ -103,8 +103,10 @@ object RetrofitClient {
             message = "마일리지 상점 조회 성공",
             data = MileageShopData(
                 mileage_shop = listOf(
-                    MileageShopItem("서서", "스쿼트", 100),
-                    MileageShopItem("서서", "스탠딩 니업", 400)
+                    MileageShopItem(1, "서서", "스쿼트", 100),
+                    MileageShopItem(2, "서서", "스탠딩 니업", 400),
+                    MileageShopItem(3, "엎드린 자세", "Y - Exercise", 100), // (예시 ID)
+                    MileageShopItem(4, "엎드린 자세", "니푸쉬업", 150)  // (예시 ID
                 )
             )
         )
