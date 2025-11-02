@@ -17,20 +17,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.ui.screens.auth.*
-import com.example.myapplication.ui.screens.exercise.*
-import com.example.myapplication.ui.screens.home.*
-import com.example.myapplication.ui.screens.mileage.*
-import com.example.myapplication.ui.screens.profile.*
-import com.example.myapplication.ui.screens.record.*
-import com.example.myapplication.ui.screens.record.*
+import com.example.myapplication.ui.screens.auth.ChangePasswordScreen
+import com.example.myapplication.ui.screens.auth.FindIdScreen
+import com.example.myapplication.ui.screens.auth.SignupScreen
+import com.example.myapplication.ui.screens.auth.StartScreen
 import com.example.myapplication.ui.screens.exercise.ExerciseCameraScreen
+import com.example.myapplication.ui.screens.exercise.ExerciseDetailScreen
+import com.example.myapplication.ui.screens.exercise.ExerciseListTab
+import com.example.myapplication.ui.screens.home.HomeTab
+import com.example.myapplication.ui.screens.mileage.MileageTab
+import com.example.myapplication.ui.screens.profile.ProfileTab
+import com.example.myapplication.ui.screens.record.RecordTab
 
 @Composable
 fun FitnessApp() {
     var currentScreen by remember { mutableStateOf("start") }
     var selectedTab by remember { mutableStateOf(0) }
     var selectedExercise by remember { mutableStateOf("") }
+    var selectedExerciseType by remember { mutableStateOf("")  }
 
     when (currentScreen) {
         "start" -> StartScreen(
@@ -56,20 +60,23 @@ fun FitnessApp() {
             onBack = { currentScreen = "home" },
             onModeSelected = { mode ->
                 currentScreen = "exercise_$mode"
+                selectedExerciseType = mode
             }
         )
         "exercise_교정" -> ExerciseCameraScreen(
-            // ⬇️ [수정됨] "No value passed..." 오류 해결
             exerciseName = selectedExercise,
+            exerciseType = selectedExerciseType,
             onNavigateBack = { currentScreen = "exerciseDetail" }
         )
-        "exercise_기록" -> ExerciseRecordMode(
+        "exercise_기록" -> ExerciseCameraScreen(
             exerciseName = selectedExercise,
-            onBack = { currentScreen = "exerciseDetail" }
+            exerciseType = selectedExerciseType,
+            onNavigateBack = { currentScreen = "exerciseDetail" }
         )
-        "exercise_경쟁" -> ExerciseCompetitionMode(
+        "exercise_경쟁" -> ExerciseCameraScreen(
             exerciseName = selectedExercise,
-            onBack = { currentScreen = "exerciseDetail" }
+            exerciseType = selectedExerciseType,
+            onNavigateBack = { currentScreen = "exerciseDetail" }
         )
     }
 }

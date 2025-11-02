@@ -52,6 +52,7 @@ import java.util.concurrent.Executors
 @Composable
 fun ExerciseCameraScreen(
     exerciseName: String,
+    exerciseType: String,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -118,7 +119,8 @@ fun ExerciseCameraScreen(
             .background(Color.Black),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Box(modifier = Modifier.weight(1f)
+        Box(modifier = Modifier
+            .weight(1f)
             .fillMaxHeight()
 //            .padding(16.dp) // 바깥 여백만 (원하면 제거)
 //            .clip(RoundedCornerShape(16.dp))
@@ -198,32 +200,81 @@ fun ExerciseCameraScreen(
 
 
         }
-        // 카운트 및 피드백 UI
-        Column(
+
+        //
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(16.dp)
-                .background(Color(0xFF111111))
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .padding(16.dp) // 바깥 여백만 (원하면 제거)
+                .background(Color.DarkGray)
         ) {
-            Text(
-                text = "COUNT: $repCount",
-                color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
-            // 피드백 리스트 표시
-            feedbackList.forEach { feedback ->
-                Text(
-                    text = feedback,
-                    color = Color.Red,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            when (exerciseType) {
+                "test" -> TestPanel(repCount = repCount, feedbackList = feedbackList)
+                "교정" -> CorrectPanel()
+                "기록" -> RecordPanel()
+                "경쟁" -> CompetitionPanel()
+                else -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("선택된 모드가 없습니다", color = Color.White)
+                    }
+                }
             }
         }
     }
+}
 
+@Composable
+fun TestPanel(
+    repCount: Int,
+    feedbackList: List<String>
+) {
+    // 카운트 및 피드백 UI
+    Column(
+        modifier = Modifier
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = "COUNT: $repCount",
+            color = Color.White,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold
+        )
+        // 피드백 리스트 표시
+        feedbackList.forEach { feedback ->
+            Text(
+                text = feedback,
+                color = Color.Red,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun CorrectPanel() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("현재 상태", color = Color.White)
+        Text("• 포즈 검출 중", color = Color.Yellow)
+    }
+}
+
+
+@Composable
+fun RecordPanel() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("현재 상태", color = Color.White)
+        Text("• 포즈 검출 중", color = Color.Red)
+    }
+}
+
+
+@Composable
+fun CompetitionPanel() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("현재 상태", color = Color.White)
+        Text("• 포즈 검출 중", color = Color.Blue)
+    }
 }
