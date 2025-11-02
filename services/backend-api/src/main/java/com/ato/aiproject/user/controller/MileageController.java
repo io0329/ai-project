@@ -116,13 +116,13 @@ public class MileageController {
             // Bearer 토큰에서 실제 토큰 추출
             String token = authHeader.replace("Bearer ", "");
             
-            SpendMileageResponseDto response = mileageService.spendMileage(token, dto.getUser_exercise_id());
+            MileageService.SpendMileageResult result = mileageService.spendMileage(token, dto.getUser_exercise_id());
             
             // 동적 메시지 생성
-            String message = String.format("'%s' 운동이 성공적으로 구매되었습니다.", response.getExercise_name());
+            String message = String.format("'%s' 운동이 성공적으로 구매되었습니다.", result.getExerciseName());
             
             return ResponseEntity.ok(
-                ApiResponse.success(message, response)
+                ApiResponse.success(message, result.getResponse())
             );
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
