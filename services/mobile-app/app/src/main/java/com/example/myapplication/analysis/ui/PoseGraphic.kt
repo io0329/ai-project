@@ -5,21 +5,20 @@ import android.graphics.Color
 import android.graphics.Paint
 import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseLandmark
-import java.lang.Float
 import java.util.Locale
 
 /** Draw the detected pose in preview. */
 class PoseGraphic
 internal constructor(
-    overlay: GraphicOverlay,
-    private val pose: Pose,
-    private val showInFrameLikelihood: Boolean,
-    private val visualizeZ: Boolean,
-    private val rescaleZForVisualization: Boolean,
-    private val poseClassification: List<String> // ⬅️ 빈 리스트가 전달됨
+  overlay: GraphicOverlay,
+  private val pose: Pose,
+  private val showInFrameLikelihood: Boolean,
+  private val visualizeZ: Boolean,
+  private val rescaleZForVisualization: Boolean,
+  private val poseClassification: List<String>
 ) : GraphicOverlay.Graphic(overlay) {
-  private var zMin = Float.MAX_VALUE
-  private var zMax = Float.MAX_VALUE
+  private var zMin = java.lang.Float.MAX_VALUE
+  private var zMax = java.lang.Float.MAX_VALUE
   private val classificationTextPaint: Paint
   private val leftPaint: Paint
   private val rightPaint: Paint
@@ -49,20 +48,6 @@ internal constructor(
       return
     }
 
-    // ⚠️ 분류 결과(poseClassification)가 비어있으므로 이 부분은 실행되지 않습니다.
-    val classificationX = POSE_CLASSIFICATION_TEXT_SIZE * 0.5f
-    for (i in poseClassification.indices) {
-      val classificationY =
-        canvas.height -
-                (POSE_CLASSIFICATION_TEXT_SIZE * 1.5f * (poseClassification.size - i).toFloat())
-      canvas.drawText(
-        poseClassification[i],
-        classificationX,
-        classificationY,
-        classificationTextPaint
-      )
-    }
-
     // Draw all the points
     for (landmark in landmarks) {
       drawPoint(canvas, landmark, whitePaint)
@@ -72,6 +57,7 @@ internal constructor(
       }
     }
 
+    // 랜드마크 추출 (좌표를 연결하여 뼈대를 그릴 때 사용)
     val nose = pose.getPoseLandmark(PoseLandmark.NOSE)
     val lefyEyeInner = pose.getPoseLandmark(PoseLandmark.LEFT_EYE_INNER)
     val lefyEye = pose.getPoseLandmark(PoseLandmark.LEFT_EYE)
@@ -107,6 +93,7 @@ internal constructor(
     val rightHeel = pose.getPoseLandmark(PoseLandmark.RIGHT_HEEL)
     val leftFootIndex = pose.getPoseLandmark(PoseLandmark.LEFT_FOOT_INDEX)
     val rightFootIndex = pose.getPoseLandmark(PoseLandmark.RIGHT_FOOT_INDEX)
+
 
     // Face
     drawLine(canvas, nose, lefyEyeInner, whitePaint)
@@ -152,7 +139,7 @@ internal constructor(
     if (showInFrameLikelihood) {
       for (landmark in landmarks) {
         canvas.drawText(
-          String.Companion.format(Locale.US, "%.2f", landmark.inFrameLikelihood),
+          String.format(Locale.US, "%.2f", landmark.inFrameLikelihood),
           translateX(landmark.position.x),
           translateY(landmark.position.y),
           whitePaint
@@ -163,15 +150,15 @@ internal constructor(
 
   internal fun drawPoint(canvas: Canvas, landmark: PoseLandmark, paint: Paint) {
     val point = landmark.position3D
-    // updatePaintColorByZValue( ... ) // ⬅️ Z-value 시각화는 일단 보류
-    canvas.drawCircle(translateX(point.x), translateY(point.y), DOT_RADIUS, paint)
+    // ⬇️ [핵심 수정] X, Y 좌표를 교체하여 그립니다. (Y -> X, X -> Y)
+    canvas.drawCircle(translateX(point.y), translateY(point.x), DOT_RADIUS, paint)
   }
 
   internal fun drawLine(
-      canvas: Canvas,
-      startLandmark: PoseLandmark?,
-      endLandmark: PoseLandmark?,
-      paint: Paint
+    canvas: Canvas,
+    startLandmark: PoseLandmark?,
+    endLandmark: PoseLandmark?,
+    paint: Paint
   ) {
     if (startLandmark == null || endLandmark == null) {
       return
@@ -180,14 +167,12 @@ internal constructor(
     val start = startLandmark.position3D
     val end = endLandmark.position3D
 
-    // val avgZInImagePixel = (start.z + end.z) / 2
-    // updatePaintColorByZValue( ... ) // ⬅️ Z-value 시각화는 일단 보류
-
+    // ⬇️ [핵심 수정] X, Y 좌표를 교체하여 그립니다.
     canvas.drawLine(
-      translateX(start.x),
-      translateY(start.y),
-      translateX(end.x),
-      translateY(end.y),
+      translateX(start.y),
+      translateY(start.x),
+      translateX(end.y),
+      translateY(end.x),
       paint
     )
   }
