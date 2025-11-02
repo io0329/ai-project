@@ -2,10 +2,10 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-
+val cameraxVersion = "1.3.3"
 android {
     namespace = "com.example.myapplication"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.myapplication"
@@ -30,11 +30,11 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
     kotlinOptions {
-        jvmTarget = "1.8"
+        jvmTarget = "11"
     }
     buildFeatures {
         compose = true
@@ -86,5 +86,26 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     //가이드페이지때문에 추가
     implementation("com.google.accompanist:accompanist-pager:0.32.0")
-    implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0")
+    implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0") // (예시 BOM, 최신 버전을 확인하세요)
+    // 또는 Firebase BOM을 이미 사용 중이라면 그것과 연동될 수 있습니다.
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
+
+
+    // ML Kit Vision Common (PoseDetectorOptionsBase가 여기에 포함됨)
+    implementation("com.google.mlkit:vision-common:17.0.0")
+
+    // CameraX 연동에 필요
+    implementation("com.google.mlkit:camera:16.0.0-beta3")
+
+    // 2. TFLite (중복 제거)
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
+    implementation("org.tensorflow:tensorflow-lite-select-tf-ops:2.16.1")
+
+    // 3. CameraX (Groovy 'def'로 수정, 오타 수정)
+    // 👈 'val' -> 'def'
+    implementation("androidx.camera:camera-core:${cameraxVersion}")
+    implementation("androidx.camera:camera-camera2:${cameraxVersion}")
+    implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
+    implementation("androidx.camera:camera-view:${cameraxVersion}")
 }

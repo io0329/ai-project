@@ -23,7 +23,8 @@ import com.example.myapplication.ui.screens.home.*
 import com.example.myapplication.ui.screens.mileage.*
 import com.example.myapplication.ui.screens.profile.*
 import com.example.myapplication.ui.screens.record.*
-
+import com.example.myapplication.ui.screens.record.*
+import com.example.myapplication.ui.screens.exercise.ExerciseCameraScreen
 
 @Composable
 fun FitnessApp() {
@@ -57,9 +58,10 @@ fun FitnessApp() {
                 currentScreen = "exercise_$mode"
             }
         )
-        "exercise_교정" -> ExerciseCorrectionMode(
+        "exercise_교정" -> ExerciseCameraScreen(
+            // ⬇️ [수정됨] "No value passed..." 오류 해결
             exerciseName = selectedExercise,
-            onBack = { currentScreen = "exerciseDetail" }
+            onNavigateBack = { currentScreen = "exerciseDetail" }
         )
         "exercise_기록" -> ExerciseRecordMode(
             exerciseName = selectedExercise,
@@ -136,6 +138,8 @@ fun HomeScreen(
     }
 }
 
+// ... (Preview 함수들은 동일) ...
+
 @Preview(showBackground = true)
 @Composable
 fun PreviewExerciseListTab() {
@@ -202,4 +206,3 @@ fun PreviewProfileTab() {
         )
     }
 }
-

@@ -6,9 +6,7 @@ pluginManagement {
                 includeGroupByRegex("com\\.google.*")
                 includeGroupByRegex("androidx.*")
             }
-        mavenCentral()
-        gradlePluginPortal()
-        }
+        } // 👈 google() 블록은 여기서 끝나야 합니다.
         mavenCentral()
         gradlePluginPortal()
     }
@@ -23,4 +21,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "My Application"
 include(":app")
- 
