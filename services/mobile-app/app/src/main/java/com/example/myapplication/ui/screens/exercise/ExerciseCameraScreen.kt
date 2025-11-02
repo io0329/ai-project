@@ -1,9 +1,11 @@
 package com.example.myapplication.ui.screens.exercise
 
 import android.Manifest
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.util.Log
 import android.util.Size
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -11,13 +13,25 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,10 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import com.example.myapplication.analysis.CameraAnalyzer // ⬅️ analysis
-import com.example.myapplication.analysis.counting.RepCounterFactory // ⬅️ analysis.counting
-import com.example.myapplication.analysis.feedback.PoseClassifier// ⬅️ analysis.feedback
-import com.example.myapplication.analysis.ui.PoseOverlay // ⬅️ analysis.ui
+import com.example.myapplication.analysis.CameraAnalyzer
+import com.example.myapplication.analysis.counting.RepCounterFactory
+import com.example.myapplication.analysis.feedback.PoseClassifier
+import com.example.myapplication.analysis.ui.PoseOverlay
 import com.google.mlkit.vision.pose.Pose
 import java.util.concurrent.Executors
 
@@ -42,6 +56,12 @@ fun ExerciseCameraScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val activity = context as? ComponentActivity
+    DisposableEffect(Unit) {
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -92,84 +112,101 @@ fun ExerciseCameraScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (hasCameraPermission) {
-            AndroidView(
-                factory = { ctx ->
-                    val previewView = PreviewView(ctx)
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(modifier = Modifier.weight(1f)
+            .fillMaxHeight()
+//            .padding(16.dp) // 바깥 여백만 (원하면 제거)
+//            .clip(RoundedCornerShape(16.dp))
+            .background(Color.DarkGray)
+        ) {
+            if (hasCameraPermission) {
+                AndroidView(
+                    factory = { ctx ->
+                        val previewView = PreviewView(ctx)
+                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
 
-                    cameraProviderFuture.addListener({
-                        val cameraProvider = cameraProviderFuture.get()
+                        cameraProviderFuture.addListener({
+                            val cameraProvider = cameraProviderFuture.get()
 
-                        val preview = Preview.Builder().build().also {
-                            it.setSurfaceProvider(previewView.surfaceProvider)
-                        }
-
-                        val imageAnalysis = ImageAnalysis.Builder()
-                            .setTargetResolution(targetResolution)
-                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                            .build()
-                            .also {
-                                it.setAnalyzer(Executors.newSingleThreadExecutor(), cameraAnalyzer)
+                            val preview = Preview.Builder().build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
                             }
 
-                        val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+                            val imageAnalysis = ImageAnalysis.Builder()
+                                .setTargetResolution(targetResolution)
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+                                .also {
+                                    it.setAnalyzer(Executors.newSingleThreadExecutor(), cameraAnalyzer)
+                                }
 
-                        try {
-                            cameraProvider.unbindAll()
-                            cameraProvider.bindToLifecycle(
-                                lifecycleOwner,
-                                cameraSelector,
-                                preview,
-                                imageAnalysis
-                            )
-                        } catch (e: Exception) {
-                            Log.e("ExerciseCameraScreen", "카메라 바인딩 실패", e)
-                        }
-                    }, ContextCompat.getMainExecutor(ctx))
+                            val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
 
-                    previewView
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+                            try {
+                                cameraProvider.unbindAll()
+                                cameraProvider.bindToLifecycle(
+                                    lifecycleOwner,
+                                    cameraSelector,
+                                    preview,
+                                    imageAnalysis
+                                )
+                            } catch (e: Exception) {
+                                Log.e("ExerciseCameraScreen", "카메라 바인딩 실패", e)
+                            }
+                        }, ContextCompat.getMainExecutor(ctx))
 
-            // 뼈대 그리기
-            detectedPose?.let { pose ->
-                PoseOverlay(
-                    pose = pose,
-                    imageWidth = targetResolution.width,
-                    imageHeight = targetResolution.height,
-                    isFlipped = true, // 전면 카메라이므로 true
+                        previewView
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
-            }
 
-            // 분석기 종료 처리
-            DisposableEffect(lifecycleOwner) {
-                onDispose {
-                    cameraAnalyzer.stop()
+                // 뼈대 그리기
+                detectedPose?.let { pose ->
+                    PoseOverlay(
+                        pose = pose,
+                        imageWidth = targetResolution.width,
+                        imageHeight = targetResolution.height,
+                        isFlipped = true, // 전면 카메라이므로 true
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
+
+                // 분석기 종료 처리
+                DisposableEffect(lifecycleOwner) {
+                    onDispose {
+                        cameraAnalyzer.stop()
+                    }
+                }
+
+            } else {
+                Text("카메라 권한이 필요합니다.", modifier = Modifier.align(Alignment.Center))
             }
 
-        } else {
-            Text("카메라 권한이 필요합니다.", modifier = Modifier.align(Alignment.Center))
-        }
+            Button(
+                onClick = onNavigateBack,
+                modifier = Modifier
+                    .padding(16.dp)
+                    .align(Alignment.TopStart)
+            ) {
+                Text("뒤로")
+            }
 
-        Button(
-            onClick = onNavigateBack,
-            modifier = Modifier
-                .padding(16.dp)
-                .align(Alignment.TopStart)
-        ) {
-            Text("뒤로")
-        }
 
+        }
         // 카운트 및 피드백 UI
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(32.dp)
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(16.dp)
+                .background(Color(0xFF111111))
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
             Text(
                 text = "COUNT: $repCount",
@@ -188,4 +225,5 @@ fun ExerciseCameraScreen(
             }
         }
     }
+
 }
