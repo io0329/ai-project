@@ -201,10 +201,10 @@ public class MileageService {
      * 마일리지 사용 (운동 구매/해금)
      * @param token JWT 토큰
      * @param exerciseId 구매할 운동 ID
-     * @return 처리 후 마일리지 잔액
+     * @return 처리 후 마일리지 잔액과 운동 이름
      */
     @Transactional
-    public SpendMileageResponseDto spendMileage(String token, Long exerciseId) {
+    public SpendMileageResult spendMileage(String token, Long exerciseId) {
         // 1. JWT 토큰에서 로그인 아이디 추출
         String loginId = jwtUtil.getLoginIdFromToken(token);
         
@@ -255,9 +255,20 @@ public class MileageService {
         userExerciseRepository.save(userExercise);
         
         // 10. 응답 생성
-        return SpendMileageResponseDto.builder()
+        SpendMileageResponseDto responseDto = SpendMileageResponseDto.builder()
                 .new_balance_mileage(user.getBalanceMileage())
-                .exercise_name(exercise.getName())
                 .build();
+        
+        return new SpendMileageResult(responseDto, exercise.getName());
+    }
+    
+    /**
+     * 마일리지 사용 결과를 담는 내부 클래스
+     */
+    @lombok.Getter
+    @lombok.AllArgsConstructor
+    public static class SpendMileageResult {
+        private SpendMileageResponseDto response;
+        private String exerciseName;
     }
 }
