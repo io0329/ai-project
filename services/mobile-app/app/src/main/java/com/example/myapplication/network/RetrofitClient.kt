@@ -7,7 +7,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
-    private const val BASE_URL = "http://10.0.2.2:8080/"  // ✅ 슬래시 추가
+    private const val BASE_URL = "http://192.168.219.149:8080/"  // ✅ 슬래시 추가
     const val USE_MOCK_MODE = false
     var accessToken: String? = null
 
@@ -73,20 +73,20 @@ object RetrofitClient {
     fun createMockExerciseList(): ExerciseListResponse {
         val exercises = listOf(
             ExerciseData(1, "스탠딩 니업", "선 자세", false, null),
-            ExerciseData(2, "Y - Exercise", "엎드린 자세", true, 100),
-            ExerciseData(3, "니푸쉬업", "엎드린 자세", true, 150),
+            ExerciseData(2, "Y - Exercise", "엎드린 자세", false, null),
+            ExerciseData(3, "니푸쉬업", "엎드린 자세", false, 150),
             ExerciseData(4, "굿모닝", "선 자세", false, null),
             ExerciseData(5, "푸시업", "엎드린 자세", false, null),
-            ExerciseData(6, "힙쓰러스트", "누운 자세", true, 200),
+            ExerciseData(6, "힙쓰러스트", "누운 자세", false, 200),
             ExerciseData(7, "시저크로스", "누운 자세", false, null),
             ExerciseData(8, "바이시클 크런치", "누운 자세", false, null),
             ExerciseData(9, "크런치", "누운 자세", false, null),
-            ExerciseData(10, "크로스 런지", "선 자세", true, 180),
+            ExerciseData(10, "크로스 런지", "선 자세", false, 180),
             ExerciseData(11, "사이드 런지", "선 자세", false, null),
-            ExerciseData(12, "스텝 백워드 다이나믹 런지", "선 자세", true, 220),
+            ExerciseData(12, "스텝 백워드 다이나믹 런지", "선 자세", false, 220),
             ExerciseData(13, "스텝 포워드 다이나믹 런지", "선 자세", true, 220),
             ExerciseData(14, "스탠딩 사이드 크런치", "선 자세", false, null),
-            ExerciseData(15, "라잉 레그 레이즈", "누운 자세", true, 190)
+            ExerciseData(15, "라잉 레그 레이즈", "누운 자세", false, 190)
         )
         return ExerciseListResponse(
             success = true,
