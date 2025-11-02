@@ -4,6 +4,7 @@ import com.ato.aiproject.core.dto.ApiResponse;
 import com.ato.aiproject.user.dto.ChangePasswordRequestDto;
 import com.ato.aiproject.user.dto.UpdateUserInfoRequestDto;
 import com.ato.aiproject.user.dto.UpdateUserInfoResponseDto;
+import com.ato.aiproject.user.dto.UserInfoApiResponseDto;
 import com.ato.aiproject.user.dto.UserInfoResponseDto;
 import com.ato.aiproject.user.service.UserService;
 import jakarta.validation.Valid;
@@ -23,20 +24,20 @@ public class UserController {
      * 내 정보 조회
      */
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<UserInfoResponseDto>> getUserInfo(
+    public ResponseEntity<UserInfoApiResponseDto> getUserInfo(
             @RequestHeader("Authorization") String authHeader) {
         try {
             // Bearer 토큰에서 실제 토큰 추출
             String token = authHeader.replace("Bearer ", "");
             
-            UserInfoResponseDto response = userService.getUserInfo(token);
+            UserInfoResponseDto userInfo = userService.getUserInfo(token);
             
             return ResponseEntity.ok(
-                ApiResponse.success("회원 정보 조회 성공", response)
+                UserInfoApiResponseDto.success("회원 정보 조회 성공", userInfo)
             );
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                ApiResponse.error(400, e.getMessage())
+                UserInfoApiResponseDto.error(400, e.getMessage())
             );
         }
     }
