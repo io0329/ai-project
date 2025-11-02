@@ -164,7 +164,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
   };
 
   // 분류(Category) 옵션
-  const categoryOptions = ["서서", "엎드린", "누운"]; // API 명세(p.156) 기반
+  const categoryOptions = ["서서", "앉아서", "누워서"]; // ⭐️ [FIX] API 명세(p.156) 및 오류 메시지 기준으로 "엎드린", "누운" -> "앉아서", "누워서"로 수정
 
   return (
     <ModalLayout
