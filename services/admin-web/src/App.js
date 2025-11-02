@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import axios from "axios"; // ⭐️ 1. Axios import 활성화
+import axios from "axios";
 
 // Components and Pages Imports
 import AdminSidebar from "./components/AdminSidebar.jsx";
@@ -21,34 +21,26 @@ import MemberDetailModal from "./components/MemberDetailModal.jsx";
 import ExerciseDetailModal from "./components/ExerciseDetailModal.jsx";
 import InquiryReplyModal from "./components/InquiryReplyModal.jsx";
 
-// *******************************************************************
-// 7. Main Application Logic
-// *******************************************************************
-
 const useAuth = () => {
-  // ⭐️ [수정] localStorage에서 토큰과 사용자 이름을 확인
   const [userId, setUserId] = useState(() => {
-    const token = localStorage.getItem("adminToken"); // ✅ localStorage로 변경
-    const username = localStorage.getItem("adminUsername"); // ✅ localStorage로 변경
-    // 토큰과 사용자 이름이 모두 존재해야 로그인 상태로 인정
+    const token = localStorage.getItem("adminToken");
+    const username = localStorage.getItem("adminUsername");
     return token && username ? username : null;
   });
 
   const login = (id) => {
-    // ⭐️ [수정] 로그인 시 localStorage에 사용자 이름 저장
-    // (토큰은 LoginPage에서 이미 localStorage에 저장한다고 가정)
     if (id) {
-      localStorage.setItem("adminUsername", id); // ✅ localStorage로 변경
+      localStorage.setItem("adminUsername", id);
     }
     setUserId(id);
   };
 
   const logout = () => {
-    // ⭐️ [수정] 로그아웃 시 localStorage에서 토큰과 사용자 이름 모두 제거
-    localStorage.removeItem("adminToken"); // ✅ localStorage로 변경
-    localStorage.removeItem("adminUsername"); // ✅ localStorage로 변경
+    localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminUsername");
     setUserId(null);
   };
+
   return { userId, login, logout };
 };
 
@@ -63,32 +55,59 @@ const App = () => {
   const { userId, login, logout } = useAuth();
   const [currentPage, setCurrentPage] = useState("Dashboard");
   const [detailState, setDetailState] = useState(null);
-
-  // ⭐️ [수정] 1. 페이지 새로고침을 위한 key state 추가
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // ⭐️ 5. Axios 전역 인터셉터 설정 (API 에러 시 자동 로그아웃)
+  // ⭐️ [ADD] 문의사항 답변 임시 저장 (실시간 상태 변경용)
+  const [draftReplies, setDraftReplies] = useState({});
+
+  // ⭐️ [ADD] 문의사항 관리 페이지 필터 상태 (State Hoisting)
+  const [inquiryFilter, setInquiryFilter] = useState({
+    page: 1,
+    inquiry_status: "전체",
+    category: "전체",
+    keyword: "",
+  });
+
+  const [showTokenExpiredAlert, setShowTokenExpiredAlert] = useState(false);
+
   useEffect(() => {
     const responseInterceptor = axios.interceptors.response.use(
       (response) => response,
       (error) => {
-        // 401(Unauthorized) 또는 403(Forbidden) 에러 응답을 받으면
-        if (
-          error.response &&
-          (error.response.status === 401 || error.response.status === 403)
-        ) {
-          console.error("인증 오류 (401/403). 강제 로그아웃합니다.");
-          logout(); // 훅의 logout 함수 호출
+        if (error.response) {
+          const status = error.response.status;
+          const errorMessage = error.response.data?.message || "";
+
+          if (status === 401) {
+            console.error("인증 오류 (401):", errorMessage);
+            if (
+              errorMessage.includes("JWT expired") ||
+              errorMessage.includes("expired") ||
+              errorMessage.includes("유효하지 않은 토큰")
+            ) {
+              setShowTokenExpiredAlert(true);
+              setTimeout(() => {
+                logout();
+                setShowTokenExpiredAlert(false);
+              }, 2000);
+            } else {
+              logout();
+            }
+          } else if (status === 403) {
+            console.error("권한 오류 (403). 강제 로그아웃합니다.");
+            logout();
+          }
+        } else if (error.message === "Network Error") {
+          console.error("네트워크 오류: 서버에 연결할 수 없습니다.");
         }
         return Promise.reject(error);
       }
     );
 
-    // 컴포넌트 언마운트 시 인터셉터 정리
     return () => {
       axios.interceptors.response.eject(responseInterceptor);
     };
-  }, [logout]); // logout 함수를 의존성 배열에 추가
+  }, [logout]);
 
   const handlePageChange = useCallback((pageName) => {
     setDetailState(null);
@@ -99,19 +118,42 @@ const App = () => {
     setDetailState({ name: modalName, id: itemId });
   }, []);
 
-  // ⭐️ [수정] 2. handleCloseDetail이 'didSave' 인자를 받도록 수정
-  const handleCloseDetail = useCallback((didSave = false) => {
-    setDetailState(null);
-    // ⭐️ [수정] 3. 저장이 성공적으로 이루어졌다면 refreshKey를 업데이트하여 페이지 강제 리렌더링
-    if (didSave) {
-      setRefreshKey((prevKey) => prevKey + 1);
-    }
-  }, []); // 의존성 배열 비워둠
+  // ⭐️ [MODIFIED] 모달 닫기 핸들러
+  const handleCloseDetail = useCallback(
+    (didSaveOrWrite = false) => {
+      setDetailState(null);
+      if (didSaveOrWrite) {
+        // ⭐️ [MODIFIED] 저장 또는 '작성 중' 상태였으면 새로고침
+        setRefreshKey((prevKey) => prevKey + 1);
+
+        // ⭐️ [MODIFIED] draft 상태를 닫을 때 초기화하는 로직 제거
+        // 이 로직이 '답변 등록' 후 새로고침 시 '처리중'으로 되돌리는 원인이었음
+        /*
+      if (detailState?.name === "InquiryReply") {
+         setDraftReplies(prev => {
+           const newDrafts = {...prev};
+           delete newDrafts[detailState.id];
+           return newDrafts;
+         });
+      }
+      */
+      }
+    },
+    [detailState]
+  ); // ⭐️ [ADD] detailState 의존성 추가
+
+  // ⭐️ [ADD] 문의사항 답변 실시간 변경 핸들러
+  const handleReplyChange = useCallback((inquiryId, content) => {
+    setDraftReplies((prev) => ({
+      ...prev,
+      [inquiryId]: content,
+    }));
+  }, []);
 
   const handleGoToLoginPage = useCallback(() => {
     setCurrentPage("LoginPage");
     setDetailState(null);
-    login(null); // login(null)은 userId를 null로만 설정
+    login(null);
   }, [login]);
 
   const handleGoToSignup = useCallback((e) => {
@@ -128,15 +170,13 @@ const App = () => {
       case "ActivityLog":
         return <ActivityLogPage />;
       case "MemberManagement":
-        // ⭐️ [수정] 4. MemberManagementPage에 key prop 전달
         return (
           <MemberManagementPage
-            key={`member-${refreshKey}`} // 키를 전달하여 강제 리렌더링
+            key={`member-${refreshKey}`}
             onDetailClick={(id) => handleDetailClick("MemberDetail", id)}
           />
         );
       case "ExerciseManagement":
-        // ⭐️ [수정] 5. ExerciseManagementPage에도 동일하게 적용 (일관성)
         return (
           <ExerciseManagementPage
             key={`exercise-${refreshKey}`}
@@ -144,11 +184,13 @@ const App = () => {
           />
         );
       case "InquiryManagement":
-        // ⭐️ [수정] 6. InquiryManagementPage에도 동일하게 적용 (일관성)
         return (
           <InquiryManagementPage
             key={`inquiry-${refreshKey}`}
             onReplyClick={(id) => handleDetailClick("InquiryReply", id)}
+            draftReplies={draftReplies} // ⭐️ [ADD] draftReplies 전달
+            filter={inquiryFilter} // ⭐️ [ADD] 필터 state 전달
+            setFilter={setInquiryFilter} // ⭐️ [ADD] 필터 setter 전달
           />
         );
       case "AIManager":
@@ -163,20 +205,18 @@ const App = () => {
     const { name, id } = detailState;
     switch (name) {
       case "MemberDetail":
-        // ⭐️ [수정] 7. onClose prop이 handleCloseDetail을 참조
         return <MemberDetailModal memberId={id} onClose={handleCloseDetail} />;
       case "ExerciseDetail":
-        // ⭐️ [수정] 7. onClose prop이 handleCloseDetail을 참조
         return (
           <ExerciseDetailModal exerciseId={id} onClose={handleCloseDetail} />
         );
       case "InquiryReply":
-        // ⭐️ [수정] 7. onClose prop이 handleCloseDetail을 참조
         return (
           <InquiryReplyModal
             inquiryId={id}
             onClose={handleCloseDetail}
             username={userId}
+            onReplyChange={handleReplyChange} // ⭐️ [ADD] 실시간 변경 핸들러 전달
           />
         );
       default:
@@ -184,7 +224,6 @@ const App = () => {
     }
   };
 
-  // 로그인 이전 페이지 처리
   if (!userId) {
     if (currentPage === "AdminSignup") {
       return (
@@ -200,7 +239,6 @@ const App = () => {
       );
     }
 
-    // 기본 로그인 페이지
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center font-sans">
         <LoginPage onLogin={login} onGoToSignup={handleGoToSignup} />
@@ -208,9 +246,32 @@ const App = () => {
     );
   }
 
-  // 로그인 후 관리자 페이지 레이아웃
   return (
     <div className="flex min-h-screen bg-gray-50 font-sans">
+      {showTokenExpiredAlert && (
+        <div className="fixed top-4 right-4 z-50 bg-red-500 text-white px-6 py-4 rounded-lg shadow-2xl animate-bounce">
+          <div className="flex items-center space-x-3">
+            <svg
+              className="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            <div>
+              <p className="font-bold">세션이 만료되었습니다</p>
+              <p className="text-sm">다시 로그인해주세요...</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <AdminSidebar
         currentPage={currentPage}
         setCurrentPage={handlePageChange}

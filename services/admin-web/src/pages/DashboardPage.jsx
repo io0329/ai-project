@@ -1,16 +1,16 @@
-import React, { useState, useEffect, useCallback } from "react"; // ⭐️ useCallback 추가
+import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import {
   UsersIcon,
   DumbbellIcon,
   MessageSquareIcon,
-} from "../components/IconLibrary.jsx"; // ⭐️ .jsx 확장자 다시 추가
-// import { DASHBOARD_MOCK, INQUIRY_LIST_MOCK } from "../data/mockData.js"; // Mock data removed
+} from "../components/IconLibrary.jsx"; // ⭐️ [FIX] .jsx 확장자 복원
 
 /**
  * 5.1 DashboardPage (GET /api/admin/dashboard - 153p)
  * ⭐️ [UPDATE]
- * - MemberManagementPage/ActivityLogPage와 동일한 API 연동 패턴 적용 (useCallback, useEffect)
+ * - 백엔드 응답 래핑(Wrapping)이 일정하지 않은 문제에 대응
+ * - (response.data.dashboard_data 또는 response.data.data.dashboard_data 등)
  */
 const DashboardPage = ({ onPageChange }) => {
   const [kpiData, setKpiData] = useState([]);
@@ -18,8 +18,6 @@ const DashboardPage = ({ onPageChange }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // ⭐️ [UPDATE] API 호출 함수: GET /api/admin/dashboard (153p)
-  // useCallback으로 래핑
   const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -33,9 +31,14 @@ const DashboardPage = ({ onPageChange }) => {
         },
       });
 
-      if (response.data.success && response.data.dashboard_data) {
-        const data = response.data.dashboard_data; // 설계서 153p
+      // ⭐️ [FIX] 안전한 데이터 추출 로직 적용
+      const success = response.data?.success ?? true; // success 없으면 true로 간주
+      const data =
+        response.data?.dashboard_data ??
+        response.data?.data?.dashboard_data ??
+        response.data?.data; // 백엔드 래핑 대응
 
+      if (success && data) {
         // KPI 데이터 구성
         const newKpiData = [
           {
@@ -75,7 +78,7 @@ const DashboardPage = ({ onPageChange }) => {
         setKpiData(newKpiData);
         setPendingInquiriesCount(data.pending_inquiries || 0);
       } else {
-        throw new Error(response.data.message || "대시보드 조회 실패");
+        throw new Error(response.data?.message || "대시보드 조회 실패");
       }
     } catch (err) {
       console.error("대시보드 API 오류:", err.response?.data || err.message);
@@ -83,12 +86,11 @@ const DashboardPage = ({ onPageChange }) => {
     } finally {
       setIsLoading(false);
     }
-  }, []); // ⭐️ 의존성 배열 추가 (내부 의존성 없으므로 빈 배열)
+  }, []); // 의존성 배열 추가 (내부 의존성 없으므로 빈 배열)
 
-  // ⭐️ [UPDATE] useEffect 로직 수정
   useEffect(() => {
     fetchDashboardData();
-  }, [fetchDashboardData]); // ⭐️ fetchDashboardData를 의존성 배열에 추가
+  }, [fetchDashboardData]); // fetchDashboardData를 의존성 배열에 추가
 
   const KpiCard = ({ title, value, change, icon: Icon, color, trend }) => (
     <div className="bg-white p-6 rounded-xl shadow-lg border border-gray-100">
@@ -154,6 +156,7 @@ const DashboardPage = ({ onPageChange }) => {
             전체 문의사항 관리 &gt;
           </button>
         </div>
+        {/* TODO: 일일 운동 실행 트렌드 (차트) - 데이터 미제공으로 현재는 제외 */}
       </div>
     </div>
   );
