@@ -48,7 +48,7 @@ import com.example.myapplication.analysis.feedback.PoseClassifier
 import com.example.myapplication.analysis.ui.PoseOverlay
 import com.google.mlkit.vision.pose.Pose
 import java.util.concurrent.Executors
-
+import androidx.compose.runtime.mutableFloatStateOf
 @Composable
 fun ExerciseCameraScreen(
     exerciseName: String,
@@ -89,6 +89,7 @@ fun ExerciseCameraScreen(
     var detectedPose by remember { mutableStateOf<Pose?>(null) }
     var repCount by remember { mutableStateOf(0) }
     var feedbackList by remember { mutableStateOf(emptyList<String>()) }
+    var accuracy by remember { mutableFloatStateOf(0f) }
 
     val targetResolution = remember { Size(480, 640) }
 
@@ -103,11 +104,13 @@ fun ExerciseCameraScreen(
             context,
             repCounter,
             poseClassifier,
-            onPoseAnalyzed = { pose, count, feedback ->
+            onPoseAnalyzed = { pose, count, result ->
                 detectedPose = pose
                 repCount = count
-                if (feedback.isNotEmpty()) {
-                    feedbackList = feedback
+                // 1회가 완료되었을 때만 피드백과 정확도를 업데이트
+                if (result.feedbackMessages.isNotEmpty()) {
+                    feedbackList = result.feedbackMessages
+                    accuracy = result.accuracy // ⬅️ [추가] 정확도 상태 업데이트
                 }
             }
         )
@@ -213,6 +216,15 @@ fun ExerciseCameraScreen(
                 text = "COUNT: $repCount",
                 color = Color.White,
                 fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            val accuracyPercent = (accuracy * 100).toInt()
+            Text(
+                text = "정확도: $accuracyPercent%",
+                // ⬇️ 정확도에 따라 색상 변경 (예시)
+                color = if (accuracyPercent >= 80) Color.Green else if (accuracyPercent >= 50) Color.Yellow else Color.Red,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             )
             // 피드백 리스트 표시

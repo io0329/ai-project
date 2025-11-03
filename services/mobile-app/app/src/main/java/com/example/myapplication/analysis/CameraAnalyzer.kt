@@ -7,6 +7,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.example.myapplication.analysis.core.PoseDetectorProcessor
 import com.example.myapplication.analysis.counting.RepCounter
+import com.example.myapplication.analysis.feedback.ClassificationResult
 import com.example.myapplication.analysis.feedback.PoseClassifier
 import com.example.myapplication.analysis.ui.GraphicOverlay
 import com.google.mlkit.vision.pose.Pose
@@ -14,7 +15,7 @@ import com.google.mlkit.vision.pose.PoseDetectorOptionsBase
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 
 // ⬇️ 1. TypeAlias 이름을 명확하게 변경합니다. (UI로 전달)
-typealias PoseAnalyzedCallback = (pose: Pose, repCount: Int,feedback: List<String>) -> Unit
+typealias PoseAnalyzedCallback = (pose: Pose, repCount: Int, classificationResult: ClassificationResult) -> Unit
 
 class CameraAnalyzer(
     private val context: Context,
@@ -38,16 +39,17 @@ class CameraAnalyzer(
         isStreamMode = true,
         // ⬇️ 3. PoseDetectorProcessor의 콜백 (인자 1개: Pose)
         onPoseDetected = { pose ->
-            var feedback = emptyList<String>()
+            var feedbackResult = ClassificationResult(emptyList(), 0f)
 
-            // ⬇️ 2. 카운터 분석 (1회 완료 시 frameBuffer 반환)
             val frameBuffer = repCounter.analyze(pose)
 
             if (frameBuffer != null) {
-                // ⬇️ 3. 1회가 완료되면 AI 모델로 프레임 전달
-                feedback = poseClassifier.classify(frameBuffer)
+                // ⬇️ [수정] AI 모델이 ClassificationResult 객체를 반환
+                feedbackResult = poseClassifier.classify(frameBuffer)
             }
-            onPoseAnalyzed(pose, repCounter.repCount, feedback)
+
+            // ⬇️ [수정] UI로 ClassificationResult 객체 전달
+            onPoseAnalyzed(pose, repCounter.repCount, feedbackResult)
         }
     )
 
