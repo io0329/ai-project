@@ -88,7 +88,7 @@ fun ExerciseCameraScreen(
     }
 
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityContracts.RequestPermission(),
+        contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted ->
             hasCameraPermission = granted
         }

@@ -90,6 +90,7 @@ dependencies {
     // 또는 Firebase BOM을 이미 사용 중이라면 그것과 연동될 수 있습니다.
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
+    implementation("androidx.activity:activity-ktx:1.8.2")
 
 
     // ML Kit Vision Common (PoseDetectorOptionsBase가 여기에 포함됨)
