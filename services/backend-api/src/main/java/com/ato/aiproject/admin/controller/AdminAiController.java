@@ -2,6 +2,7 @@ package com.ato.aiproject.admin.controller;
 import com.ato.aiproject.core.entity.AiModel;
 import com.ato.aiproject.core.repository.AiModelRepository;
 import com.ato.aiproject.admin.service.AiTrainingService;
+import com.ato.aiproject.admin.dto.TrainingJobStatus; // ⭐️ [ADD] DTO 임포트
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,8 +21,11 @@ public class AdminAiController {
     @Autowired
     private AiModelRepository aiModelRepository;
 
-    // AI 모델 학습 작업을 비동기로 요청
-    @PostMapping("/train-models")
+    /**
+     * AI 모델 학습 작업을 비동기로 요청
+     * ⭐️ [FIX] 설계서 7.5절(AI학습서버 REST API) 기준으로 경로 수정 (train -> training)
+     */
+    @PostMapping("/training-models") // ⭐️ [FIX] 경로 수정
     public ResponseEntity<?> trainModel(@RequestBody Map<String, String> payload) {
         String exerciseName = payload.get("exerciseName");
         String version = payload.get("version");
@@ -34,16 +38,40 @@ public class AdminAiController {
         // 202 Accepted 응답 반환 (작업 접수 완료)
         return ResponseEntity.accepted().body(Map.of(
             "message", "AI 모델 학습 작업이 요청되었습니다.",
-            "job_id", jobId
+            "job_id", jobId,
+            "status", "PENDING" // ⭐️ [ADD] 설계서 응답 예시 반영
         ));
     }
+
+    /**
+     * ⭐️ [ADD] AI 모델 학습 작업 이력 조회 (설계서 7.5절)
+     * GET /api/admin/training-models
+     */
+    @GetMapping("/training-models")
+    public ResponseEntity<?> getTrainingJobs() {
+        try {
+            List<TrainingJobStatus> jobs = aiTrainingService.getAllTrainingJobs();
+            return ResponseEntity.ok(Map.of(
+                "success", true,
+                "result_code", 200,
+                "message", "학습 작업 이력 조회 성공",
+                "jobs", jobs
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                 .body(Map.of("error", "학습 이력 조회 중 서버 오류 발생: " + e.getMessage()));
+        }
+    }
+
 
     // AI 모델 전체 목록 조회
     @GetMapping("/ai-models")
     public ResponseEntity<?> getAiModels() {
         List<AiModel> models = aiModelRepository.findAll();
-        // 200 OK 응답 반환
+        // ⭐️ [FIX] 설계서 응답 형식에 맞게 수정
         return ResponseEntity.ok(Map.of(
+            "success", true,
+            "result_code", 200,
             "message", "전체 AI 모델 목록 조회 성공",
             "ai_models", models
         ));
@@ -57,8 +85,10 @@ public class AdminAiController {
         try {
             AiModel model = aiModelRepository.findById(modelId)
                 .orElseThrow(() -> new NoSuchElementException("모델 ID " + modelId + "을(를) 찾을 수 없습니다."));
-            // 200 OK 응답 반환
+            // ⭐️ [FIX] 설계서 응답 형식에 맞게 수정
             return ResponseEntity.ok(Map.of(
+                "success", true,
+                "result_code", 200,
                 "message", "모델 ID " + modelId + "의 상세 정보 조회 성공",
                 "model", model
             ));
@@ -90,7 +120,7 @@ public class AdminAiController {
     }
 
     // 특정 AI 모델을 파일과 DB에서 모두 삭제
-    @DeleteMapping("/ai-models/{modelId}")
+    [cite_start]@DeleteMapping("/ai-models/{modelId}") // ⭐️ 설계서 7.5절 [cite: 629] 기준 (ai-models)
     public ResponseEntity<?> deleteModel(@PathVariable Long modelId) {
         try {
             aiTrainingService.deleteModel(modelId);
