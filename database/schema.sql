@@ -286,3 +286,31 @@ CREATE TABLE IF NOT EXISTS `inquiry_replies` (
     CONSTRAINT `fk_inquiry_replies_admin` FOREIGN KEY (`admin_id`)
         REFERENCES `admins`(`id`) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+
+-- =========================================================
+-- 수정기록 (EDIT_LOGS)] 테이블 생성  ()
+-- version : 0.7
+-- datetime : 2025-11-04 15:32:00
+-- descrpition : 소프트삭제 및 백업 기능 구현 취소에 따라, 삭제기록 (DELETE_LOGS) 테이블은 추가 X
+--              (수정_값 => 수정전_값 + 수정후_값 나눔)
+-- dev : 이상우
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS `edit_logs` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '수정기록_번호',
+    `editor_type` ENUM('admin', 'user', 'system') NOT NULL COMMENT '수정자_유형',
+    `editor_id` INT UNSIGNED NOT NULL COMMENT '수정자_번호',
+    `action` ENUM('insert', 'update', 'delete') NOT NULL COMMENT '수정_분류',
+    `edited_table` VARCHAR(64) NOT NULL COMMENT '수정_테이블',
+    `edited_id` INT UNSIGNED NOT NULL COMMENT '수정_테이블_번호',
+    `edited_column` VARCHAR(128) NOT NULL COMMENT '수정_컬럼',
+    `before_value` VARCHAR(255) NOT NULL COMMENT '수정전_값',
+    `after_value` VARCHAR(255) NOT NULL COMMENT '수정후_값',
+    `edited_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '수정_일자',
+    `description` TEXT NULL COMMENT '수정_설명',
+    CONSTRAINT `pk_edit_logs` PRIMARY KEY (`id`),
+    INDEX `idx_edit_logs_table_id` (`edited_table`, `edited_id`),
+    INDEX `idx_edit_logs_editor` (`editor_type`, `editor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
