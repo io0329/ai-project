@@ -24,7 +24,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
     private const val BASE_URL = "http://192.168.219.184:8080/"  // ✅ 슬래시 추가
-    const val USE_MOCK_MODE = true
+    const val USE_MOCK_MODE = false
     var accessToken: String? = null
 
     // ✅ 토큰 만료 콜백 추가

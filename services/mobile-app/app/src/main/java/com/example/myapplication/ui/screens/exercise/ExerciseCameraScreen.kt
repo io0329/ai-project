@@ -60,17 +60,18 @@ import com.example.myapplication.analysis.ui.PoseOverlay
 import com.google.mlkit.vision.pose.Pose
 import kotlinx.coroutines.delay
 import java.util.concurrent.Executors
+// ⭐️ 1. TTSManager 임포트 (경로 확인 필수)
+import com.example.myapplication.utils.TTSManager
 
 @Composable
 fun ExerciseCameraScreen(
     exerciseName: String,
-    exerciseType: String, // ⬅️ "교정", "기록", "경쟁", "test" 중 하나
+    exerciseType: String, // "교정", "기록", "경쟁", "test" 중 하나
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // ... (가로 모드 고정, 권한 요청, 상태 변수 선언 등은 동일) ...
     val activity = context as? ComponentActivity
     DisposableEffect(Unit) {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -87,7 +88,7 @@ fun ExerciseCameraScreen(
     }
 
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = ActivityContracts.RequestPermission(),
         onResult = { granted ->
             hasCameraPermission = granted
         }
@@ -106,12 +107,9 @@ fun ExerciseCameraScreen(
 
     val targetResolution = remember { Size(480, 640) } // 세로 버퍼 기준
 
-    // 팩토리에서 RepCounter 생성
     val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
-    // PoseClassifier 생성
     val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
 
-    // CameraAnalyzer 생성 (모든 모듈 주입)
     val cameraAnalyzer = remember(context, repCounter, poseClassifier) {
         CameraAnalyzer(
             context,
@@ -128,9 +126,6 @@ fun ExerciseCameraScreen(
         )
     }
 
-    // -------------------------------------------------
-    // ⬇️ [수정됨] 화면 레이아웃 (Row)
-    // -------------------------------------------------
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -146,14 +141,12 @@ fun ExerciseCameraScreen(
                 AndroidView(
                     factory = { ctx ->
                         val previewView = PreviewView(ctx)
-                        // ⬇️ FIT_CENTER로 스켈레톤과 영상 비율 맞춤
                         previewView.scaleType = PreviewView.ScaleType.FIT_CENTER
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
 
                         cameraProviderFuture.addListener({
                             val cameraProvider = cameraProviderFuture.get()
 
-                            // ⬇️ 프리뷰에도 해상도 설정 (영상:뼈대 일치)
                             val preview = Preview.Builder()
                                 .setTargetResolution(targetResolution)
                                 .build().also {
@@ -161,7 +154,7 @@ fun ExerciseCameraScreen(
                                 }
 
                             val imageAnalysis = ImageAnalysis.Builder()
-                                .setTargetResolution(targetResolution) // (480, 640)
+                                .setTargetResolution(targetResolution)
                                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                 .build()
                                 .also {
@@ -188,18 +181,16 @@ fun ExerciseCameraScreen(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // 뼈대 그리기 (90도 회전 및 좌우반전 문제 해결된 버전)
                 detectedPose?.let { pose ->
                     PoseOverlay(
                         pose = pose,
                         imageWidth = targetResolution.height, // 640 (가로)
                         imageHeight = targetResolution.width,  // 480 (세로)
-                        isFlipped = true, // 전면 카메라 (좌우 반전 켬)
+                        isFlipped = true,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                // 분석기 종료 처리
                 DisposableEffect(lifecycleOwner) {
                     onDispose {
                         cameraAnalyzer.stop()
@@ -220,17 +211,14 @@ fun ExerciseCameraScreen(
             }
         }
 
-        // -------------------------------------------------
-        // ⬇️ [수정됨] 2. 오른쪽 패널 영역 (모드 선택)
-        // -------------------------------------------------
+        // --- 2. 오른쪽 패널 영역 (모드 선택) ---
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(vertical = 16.dp, horizontal = 8.dp) // 여백
-                .background(Color(0xFF111111)) // 어두운 배경
+                .padding(vertical = 16.dp, horizontal = 8.dp)
+                .background(Color(0xFF111111))
         ) {
-            // exerciseType 값에 따라 다른 패널을 보여줌
             when (exerciseType) {
                 "test" -> TestPanel( // ⬅️ "test" 모드 (피드백/카운트)
                     repCount = repCount,
@@ -251,22 +239,44 @@ fun ExerciseCameraScreen(
 }
 
 // -------------------------------------------------
-// ⬇️ [추가됨] 오른쪽 패널 UI 정의
+// ⬇️ [수정됨] "test" 패널에 TTS 로직 추가
 // -------------------------------------------------
-
-/**
- * 모드 1: 카운트와 AI 피드백을 실시간으로 표시 (기존 로직)
- */
 @Composable
 fun TestPanel(
     repCount: Int,
     accuracy: Float,
     feedbackList: List<String>
 ) {
+    // ⭐️ 2. TTSManager 초기화
+    val context = LocalContext.current
+    val ttsManager = remember { TTSManager(context) }
+
+    // ⭐️ 3. 마지막 피드백 기억 (중복 음성 방지)
+    var lastSpokenFeedback by remember { mutableStateOf("") }
+
+    // ⭐️ 4. 화면이 사라질 때 TTS 종료 (메모리 누수 방지)
+    DisposableEffect(Unit) {
+        onDispose {
+            ttsManager.shutdown()
+        }
+    }
+
+    // ⭐️ 5. 피드백 리스트가 변경될 때마다 TTS 실행
+    LaunchedEffect(feedbackList) {
+        val feedbackToSpeak = feedbackList.joinToString(". ")
+
+        // "완벽한 자세"가 아니고, 이전에 말한 피드백과 다를 때만 음성 출력
+        if (feedbackToSpeak.isNotEmpty() && feedbackToSpeak != "완벽한 자세입니다!" && feedbackToSpeak != lastSpokenFeedback) {
+            ttsManager.speak(feedbackToSpeak)
+            lastSpokenFeedback = feedbackToSpeak // 마지막으로 말한 내용 기억
+        }
+    }
+
+    // --- UI 부분 (기존과 동일) ---
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp) // 내부 여백
+            .padding(16.dp)
             .verticalScroll(rememberScrollState()),
     ) {
         Text(
@@ -287,7 +297,6 @@ fun TestPanel(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 피드백 리스트 표시
         feedbackList.forEach { feedback ->
             Text(
                 text = feedback,
@@ -310,7 +319,6 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
 
     val guide_path = "exercises/guides/$exerciseName"
 
-    // assets에서 파일 이름 리스트 가져오기
     val imageFiles = remember(guide_path) {
         try {
             assetManager.list(guide_path)?.sorted()?.toList() ?: emptyList()
@@ -321,7 +329,6 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
     }
     var currentIndex by remember { mutableIntStateOf(0) }
 
-    // 이미지 로딩 (assets → Bitmap → ImageBitmap)
     fun loadImage(index: Int): ImageBitmap? {
         return try {
             val fileName = imageFiles[index]
@@ -330,11 +337,7 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
             }
         } catch (e: Exception) {
             val failedFileName = imageFiles.getOrNull(index) ?: "알 수 없는 파일 (인덱스: $index)"
-
-            // 2. 로그에 정확한 파일 이름과 경로를 포함시킵니다.
             Log.e("CorrectPanel", "이미지 로딩 실패: $failedFileName (경로: $guide_path)", e)
-            // ------------------------------------------
-
             null
         }
     }
@@ -343,7 +346,6 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
         if (imageFiles.isNotEmpty()) loadImage(currentIndex) else null
     }
 
-    // 0.3초마다 이미지 인덱스 변경
     LaunchedEffect(imageFiles) {
         if (imageFiles.size >= 2) {
             while (true) {
@@ -366,7 +368,7 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16 / 9f) // 16:9 비율 유지
+                    .aspectRatio(16 / 9f)
             )
         } else {
             Text("가이드 이미지를 불러올 수 없습니다.", color = Color.White)
