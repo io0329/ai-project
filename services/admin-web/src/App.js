@@ -21,12 +21,18 @@ import MemberDetailModal from "./components/MemberDetailModal.jsx";
 import ExerciseDetailModal from "./components/ExerciseDetailModal.jsx";
 import InquiryReplyModal from "./components/InquiryReplyModal.jsx";
 
+// ⭐️ [MODIFIED] useAuth 훅 수정
 const useAuth = () => {
-  const [userId, setUserId] = useState(() => {
-    const token = localStorage.getItem("adminToken");
-    const username = localStorage.getItem("adminUsername");
-    return token && username ? username : null;
-  });
+  // ⭐️ [MODIFIED] userId는 null로, isLoading은 true로 초기화
+  const [userId, setUserId] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // ⭐️ [MODIFIED] logout 함수를 useCallback으로 래핑 (useEffect 의존성)
+  const logout = useCallback(() => {
+    localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminUsername");
+    setUserId(null);
+  }, []);
 
   const login = (id) => {
     if (id) {
@@ -35,13 +41,43 @@ const useAuth = () => {
     setUserId(id);
   };
 
-  const logout = () => {
-    localStorage.removeItem("adminToken");
-    localStorage.removeItem("adminUsername");
-    setUserId(null);
-  };
+  // ⭐️ [NEW] 앱 로드 시 토큰 유효성 검사
+  useEffect(() => {
+    const validateToken = async () => {
+      const token = localStorage.getItem("adminToken");
+      const username = localStorage.getItem("adminUsername");
 
-  return { userId, login, logout };
+      if (!token || !username) {
+        // 토큰이 없으면 즉시 로딩 종료 (로그인 페이지 표시)
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        // ⭐️ 가장 가벼운 API (대시보드)로 토큰 유효성 검사 시도
+        // (참고: 이 요청이 401을 반환하면 아래의 axios 인터셉터가 자동으로 logout()을 호출합니다)
+        await axios.get("http://localhost:8080/api/admin/dashboard", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        // ⭐️ 요청 성공 = 토큰 유효. 사용자 ID 설정
+        setUserId(username);
+      } catch (error) {
+        // ⭐️ 요청 실패 = 토큰 만료 또는 무효.
+        // (axios 인터셉터가 이미 logout()을 처리했겠지만, 안전장치로 한 번 더 호출)
+        console.error("초기 토큰 검증 실패:", error);
+        logout();
+      } finally {
+        // ⭐️ 검증 완료. 로딩 종료
+        setIsLoading(false);
+      }
+    };
+
+    validateToken();
+  }, [logout]); // ⭐️ logout 함수를 의존성 배열에 추가
+
+  // ⭐️ [MODIFIED] isLoading 상태 반환
+  return { userId, login, logout, isLoading };
 };
 
 const App = () => {
@@ -52,7 +88,8 @@ const App = () => {
     document.head.appendChild(script);
   }, []);
 
-  const { userId, login, logout } = useAuth();
+  // ⭐️ [MODIFIED] isLoading 상태 가져오기
+  const { userId, login, logout, isLoading } = useAuth();
   const [currentPage, setCurrentPage] = useState("Dashboard");
   const [detailState, setDetailState] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -70,6 +107,7 @@ const App = () => {
 
   const [showTokenExpiredAlert, setShowTokenExpiredAlert] = useState(false);
 
+  // ⭐️ [MODIFIED] Axios 인터셉터 (logout 의존성 추가)
   useEffect(() => {
     const responseInterceptor = axios.interceptors.response.use(
       (response) => response,
@@ -107,7 +145,7 @@ const App = () => {
     return () => {
       axios.interceptors.response.eject(responseInterceptor);
     };
-  }, [logout]);
+  }, [logout]); // ⭐️ [MODIFIED] logout 의존성 추가
 
   const handlePageChange = useCallback((pageName) => {
     setDetailState(null);
@@ -127,7 +165,6 @@ const App = () => {
         setRefreshKey((prevKey) => prevKey + 1);
 
         // ⭐️ [MODIFIED] draft 상태를 닫을 때 초기화하는 로직 제거
-        // 이 로직이 '답변 등록' 후 새로고침 시 '처리중'으로 되돌리는 원인이었음
         /*
       if (detailState?.name === "InquiryReply") {
          setDraftReplies(prev => {
@@ -224,6 +261,19 @@ const App = () => {
     }
   };
 
+  // ⭐️ [NEW] 로딩 중일 때 로딩 화면 표시
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center font-sans">
+        <p className="text-xl font-medium text-indigo-600 animate-pulse">
+          인증 상태를 확인 중입니다...
+        </p>
+      </div>
+    );
+  }
+
+  // ⭐️ [MODIFIED] 이 로직은 이제 정상 작동합니다.
+  // (isLoading이 false가 된 후, userId가 null이면 로그인 페이지 표시)
   if (!userId) {
     if (currentPage === "AdminSignup") {
       return (
@@ -246,6 +296,8 @@ const App = () => {
     );
   }
 
+  // ⭐️ [MODIFIED] 이 로직도 정상 작동합니다.
+  // (isLoading이 false가 된 후, userId가 존재하면 대시보드 표시)
   return (
     <div className="flex min-h-screen bg-gray-50 font-sans">
       {showTokenExpiredAlert && (
