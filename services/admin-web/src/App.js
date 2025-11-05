@@ -20,6 +20,8 @@ import AIManagerPage from "./pages/AIManagerPage.jsx";
 import MemberDetailModal from "./components/MemberDetailModal.jsx";
 import ExerciseDetailModal from "./components/ExerciseDetailModal.jsx";
 import InquiryReplyModal from "./components/InquiryReplyModal.jsx";
+import CreateExerciseModal from "./components/CreateExerciseModal.jsx"; // ⭐️ [MODIFIED] 파일명 수정 및 import
+import CreateUserModal from "./components/CreateUserModal.jsx"; // ⭐️ [ADD] 신규 사용자 모달 import
 
 const useAuth = () => {
   const [userId, setUserId] = useState(() => {
@@ -125,22 +127,10 @@ const App = () => {
       if (didSaveOrWrite) {
         // ⭐️ [MODIFIED] 저장 또는 '작성 중' 상태였으면 새로고침
         setRefreshKey((prevKey) => prevKey + 1);
-
-        // ⭐️ [MODIFIED] draft 상태를 닫을 때 초기화하는 로직 제거
-        // 이 로직이 '답변 등록' 후 새로고침 시 '처리중'으로 되돌리는 원인이었음
-        /*
-      if (detailState?.name === "InquiryReply") {
-         setDraftReplies(prev => {
-           const newDrafts = {...prev};
-           delete newDrafts[detailState.id];
-           return newDrafts;
-         });
-      }
-      */
       }
     },
     [detailState]
-  ); // ⭐️ [ADD] detailState 의존성 추가
+  );
 
   // ⭐️ [ADD] 문의사항 답변 실시간 변경 핸들러
   const handleReplyChange = useCallback((inquiryId, content) => {
@@ -174,6 +164,7 @@ const App = () => {
           <MemberManagementPage
             key={`member-${refreshKey}`}
             onDetailClick={(id) => handleDetailClick("MemberDetail", id)}
+            onAddClick={() => handleDetailClick("AddUser", null)} // ⭐️ [MODIFIED] '신규 사용자 추가' 모달 열기
           />
         );
       case "ExerciseManagement":
@@ -181,6 +172,7 @@ const App = () => {
           <ExerciseManagementPage
             key={`exercise-${refreshKey}`}
             onDetailClick={(id) => handleDetailClick("ExerciseDetail", id)}
+            onAddClick={() => handleDetailClick("AddExercise", null)} // ⭐️ [MODIFIED] '신규 운동 추가' 모달 열기
           />
         );
       case "InquiryManagement":
@@ -188,9 +180,9 @@ const App = () => {
           <InquiryManagementPage
             key={`inquiry-${refreshKey}`}
             onReplyClick={(id) => handleDetailClick("InquiryReply", id)}
-            draftReplies={draftReplies} // ⭐️ [ADD] draftReplies 전달
-            filter={inquiryFilter} // ⭐️ [ADD] 필터 state 전달
-            setFilter={setInquiryFilter} // ⭐️ [ADD] 필터 setter 전달
+            draftReplies={draftReplies}
+            filter={inquiryFilter}
+            setFilter={setInquiryFilter}
           />
         );
       case "AIManager":
@@ -216,9 +208,15 @@ const App = () => {
             inquiryId={id}
             onClose={handleCloseDetail}
             username={userId}
-            onReplyChange={handleReplyChange} // ⭐️ [ADD] 실시간 변경 핸들러 전달
+            onReplyChange={handleReplyChange}
           />
         );
+      // ⭐️ [MODIFIED] 신규 운동 추가 모달 렌더링 케이스
+      case "AddExercise":
+        return <CreateExerciseModal onClose={handleCloseDetail} />;
+      // ⭐️ [ADD] 신규 사용자 추가 모달 렌더링 케이스
+      case "AddUser":
+        return <CreateUserModal onClose={handleCloseDetail} />;
       default:
         return null;
     }

@@ -5,8 +5,8 @@ import {
   EditIcon,
   Trash2Icon,
   PlusIcon,
-} from "../components/IconLibrary"; // ⭐️ [FIX] 경로 수정 (.jsx 확장자 제거)
-import ExerciseDetailModal from "../components/ExerciseDetailModal"; // ⭐️ [FIX] 경로 수정 (.jsx 확장자 제거)
+} from "../components/IconLibrary";
+import ExerciseDetailModal from "../components/ExerciseDetailModal";
 
 const convertKoreanToCategoryKey = (koreanCategory) => {
   switch (koreanCategory) {
@@ -21,9 +21,9 @@ const convertKoreanToCategoryKey = (koreanCategory) => {
   }
 };
 
-const ExerciseManagementPage = () => {
-  const [exercises, setExercises] = useState([]); // 전체 데이터
-  const [filteredExercises, setFilteredExercises] = useState([]); // 화면에 표시할 데이터
+const ExerciseManagementPage = ({ onDetailClick, onAddClick }) => {
+  const [exercises, setExercises] = useState([]);
+  const [filteredExercises, setFilteredExercises] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState({
@@ -32,15 +32,9 @@ const ExerciseManagementPage = () => {
     price: "전체",
   });
 
-  // --- Modal State ---
-  // ⭐️ [ADD] 모달 상태 추가 (ChatGPT 코드에 누락된 부분)
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [selectedExerciseId, setSelectedExerciseId] = useState(null);
-
-  // 운동 데이터 가져오기
   const fetchExercises = useCallback(
     async (showLoading = true) => {
-      if (showLoading) setIsLoading(true); // ⭐️ [FIX] 로딩 제어
+      if (showLoading) setIsLoading(true);
       setError(null);
       const token = localStorage.getItem("adminToken");
       const API_URL = "http://localhost:8080/api/admin/exercises";
@@ -53,8 +47,6 @@ const ExerciseManagementPage = () => {
         if (response.data.success && response.data.data) {
           const list = response.data.data.exercises || [];
           setExercises(list);
-          // ⭐️ [FIX] 필터링된 목록도 함께 업데이트 (삭제 후 재조회 시)
-          // 현재 필터 기준으로 다시 적용
           const currentFiltered = list.filter((ex) => {
             const matchKeyword = ex.name
               ?.toLowerCase()
@@ -81,17 +73,14 @@ const ExerciseManagementPage = () => {
       }
     },
     [filter]
-  ); // ⭐️ [FIX] filter를 의존성에 추가 (삭제 후 재조회 시 최신 필터 반영)
+  );
 
-  // 최초 로딩 시 운동 목록 가져오기
   useEffect(() => {
     fetchExercises(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // ⭐️ [FIX] fetchExercises를 의존성에서 제거하여 최초 1회만 실행
+  }, []);
 
-  // ✅ “운동 조회” 버튼 클릭 시 필터 적용
   const handleFilterApply = () => {
-    setIsLoading(true); // ⭐️ [ADD] 필터 적용 시 로딩 표시
+    setIsLoading(true);
     const filtered = exercises.filter((ex) => {
       const matchKeyword = ex.name
         ?.toLowerCase()
@@ -111,16 +100,14 @@ const ExerciseManagementPage = () => {
     });
 
     setFilteredExercises(filtered);
-    setIsLoading(false); // ⭐️ [ADD] 로딩 완료
+    setIsLoading(false);
   };
 
-  // 필터 입력 변경 시
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilter((prev) => ({ ...prev, [name]: value }));
   };
 
-  // 운동 삭제
   const handleDeleteExercise = async (exerciseId, exerciseName) => {
     if (!window.confirm(`정말로 [${exerciseName}]을(를) 삭제하시겠습니까?`))
       return;
@@ -133,27 +120,12 @@ const ExerciseManagementPage = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (response.data.success) {
-        // ⭐️ [FIX] alert 제거
-        fetchExercises(false); // ⭐️ [FIX] 삭제 후 다시 조회 (로딩 없이)
+        fetchExercises(false);
       } else {
         throw new Error(response.data.message || "삭제 실패");
       }
     } catch (err) {
-      setError(`삭제 실패: ${err.response?.data?.message || err.message}`); // ⭐️ [FIX] alert 대신 error state 사용
-    }
-  };
-
-  // ⭐️ [ADD] 모달 핸들러 (ChatGPT 코드에 누락된 부분)
-  const handleDetailClick = (id) => {
-    setSelectedExerciseId(id);
-    setDetailModalOpen(true);
-  };
-
-  const handleCloseDetailModal = (isSaved) => {
-    setDetailModalOpen(false);
-    setSelectedExerciseId(null);
-    if (isSaved) {
-      fetchExercises(false); // 수정 저장 시 목록 새로고침 (로딩 없이)
+      setError(`삭제 실패: ${err.response?.data?.message || err.message}`);
     }
   };
 
@@ -175,13 +147,13 @@ const ExerciseManagementPage = () => {
           <div className="space-y-1">
             <label
               className="text-sm font-medium text-gray-700"
-              htmlFor="keyword" // ⭐️ [ADD] htmlFor
+              htmlFor="keyword"
             >
               운동명 검색
             </label>
             <input
               type="text"
-              id="keyword" // ⭐️ [ADD] id
+              id="keyword"
               name="keyword"
               value={filter.keyword}
               onChange={handleFilterChange}
@@ -193,12 +165,12 @@ const ExerciseManagementPage = () => {
           <div className="space-y-1">
             <label
               className="text-sm font-medium text-gray-700"
-              htmlFor="category" // ⭐️ [ADD] htmlFor
+              htmlFor="category"
             >
               분류
             </label>
             <select
-              id="category" // ⭐️ [ADD] id
+              id="category"
               name="category"
               value={filter.category}
               onChange={handleFilterChange}
@@ -215,12 +187,12 @@ const ExerciseManagementPage = () => {
           <div className="space-y-1">
             <label
               className="text-sm font-medium text-gray-700"
-              htmlFor="price" // ⭐️ [ADD] htmlFor
+              htmlFor="price"
             >
               마일리지 비용
             </label>
             <select
-              id="price" // ⭐️ [ADD] id
+              id="price"
               name="price"
               value={filter.price}
               onChange={handleFilterChange}
@@ -234,12 +206,11 @@ const ExerciseManagementPage = () => {
             </select>
           </div>
 
-          {/* ✅ 운동 조회 버튼 (스타일 복원) */}
           <div className="space-y-1 self-end">
             <button
               onClick={handleFilterApply}
-              disabled={isLoading} // ⭐️ [ADD] isLoading
-              className="w-full px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg shadow hover:bg-indigo-700 flex items-center justify-center disabled:bg-indigo-400" // ⭐️ [STYLE] 스타일 복원
+              disabled={isLoading}
+              className="w-full px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg shadow hover:bg-indigo-700 flex items-center justify-center disabled:bg-indigo-400"
             >
               <FilterIcon className="w-5 h-5 mr-1" />
               {isLoading ? "조회 중..." : "운동 조회"}
@@ -248,14 +219,12 @@ const ExerciseManagementPage = () => {
         </div>
       </div>
 
-      {/* ⭐️ [ADD] 에러 메시지 표시 */}
       {error && (
         <div className="p-3 bg-red-100 text-red-700 font-medium rounded-lg border border-red-200 text-center text-sm">
           {error}
         </div>
       )}
 
-      {/* ⭐️ [ADD] 로딩 상태 표시 */}
       {isLoading && filteredExercises.length === 0 && (
         <div className="bg-white p-6 rounded-xl shadow-md border border-gray-100">
           <div className="text-center p-10 text-indigo-600 font-medium">
@@ -264,16 +233,16 @@ const ExerciseManagementPage = () => {
         </div>
       )}
 
-      {/* 운동 목록 테이블 */}
-      {/* ⭐️ [FIX] !isLoading 조건 추가 */}
       {!isLoading && (
         <div className="bg-white p-6 rounded-xl shadow-md border border-gray-100">
           <div className="flex justify-between items-center mb-4 border-b pb-2">
             <h3 className="text-xl font-semibold text-gray-800">
               총 {filteredExercises.length}개의 운동
             </h3>
-            {/* ⭐️ [ADD] 신규 운동 추가 버튼 복원 */}
-            <button className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-lg shadow hover:bg-green-600 flex items-center">
+            <button
+              onClick={onAddClick}
+              className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-lg shadow hover:bg-green-600 flex items-center"
+            >
               <PlusIcon className="w-5 h-5 mr-1" /> 신규 운동 추가
             </button>
           </div>
@@ -282,7 +251,6 @@ const ExerciseManagementPage = () => {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  {/* ⭐️ [STYLE] px-6 py-3, tracking-wider 스타일 복원 */}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     ID
                   </th>
@@ -321,10 +289,8 @@ const ExerciseManagementPage = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium space-x-2">
                         <button
-                          onClick={() =>
-                            handleDetailClick(exercise.exercise_id)
-                          }
-                          className="text-indigo-600 hover:text-indigo-900 p-1 rounded-full hover:bg-indigo-50" // ⭐️ [STYLE] 스타일 복원
+                          onClick={() => onDetailClick(exercise.exercise_id)}
+                          className="text-indigo-600 hover:text-indigo-900 p-1 rounded-full hover:bg-indigo-50"
                           title="상세/수정"
                         >
                           <EditIcon className="w-5 h-5" />
@@ -336,7 +302,7 @@ const ExerciseManagementPage = () => {
                               exercise.name
                             )
                           }
-                          className="text-red-600 hover:text-red-900 p-1 rounded-full hover:bg-red-50" // ⭐️ [STYLE] 스타일 복원
+                          className="text-red-600 hover:text-red-900 p-1 rounded-full hover:bg-red-50"
                           title="삭제"
                         >
                           <Trash2Icon className="w-5 h-5" />
@@ -350,7 +316,6 @@ const ExerciseManagementPage = () => {
                       colSpan="5"
                       className="px-6 py-10 text-center text-sm text-gray-500"
                     >
-                      {/* ⭐️ [FIX] 메시지 수정 */}
                       {filter.keyword ||
                       filter.category !== "전체" ||
                       filter.price !== "전체"
@@ -363,14 +328,6 @@ const ExerciseManagementPage = () => {
             </table>
           </div>
         </div>
-      )}
-
-      {/* ⭐️ [ADD] 모달 렌더링 (ChatGPT 코드에 누락된 부분) */}
-      {detailModalOpen && selectedExerciseId && (
-        <ExerciseDetailModal
-          exerciseId={selectedExerciseId}
-          onClose={handleCloseDetailModal}
-        />
       )}
     </div>
   );
