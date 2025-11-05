@@ -1,9 +1,13 @@
 package com.ato.aiproject.user.service;
 
 import com.ato.aiproject.core.entity.Challenge;
+import com.ato.aiproject.core.entity.ExerciseSet;
 import com.ato.aiproject.core.entity.User;
+import com.ato.aiproject.core.entity.UserExercise;
 import com.ato.aiproject.core.jwt.JwtUtil;
 import com.ato.aiproject.core.repository.ChallengeRepository;
+import com.ato.aiproject.core.repository.ExerciseSetRepository;
+import com.ato.aiproject.core.repository.UserExerciseRepository;
 import com.ato.aiproject.core.repository.UserRepository;
 import com.ato.aiproject.user.dto.ChallengeItemDto;
 import com.ato.aiproject.user.dto.ChallengesResponseDto;
@@ -11,9 +15,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +28,8 @@ public class ChallengeService {
 
     private final UserRepository userRepository;
     private final ChallengeRepository challengeRepository;
+    private final ExerciseSetRepository exerciseSetRepository;
+    private final UserExerciseRepository userExerciseRepository;
     private final JwtUtil jwtUtil;
 
     /**
@@ -55,44 +64,38 @@ public class ChallengeService {
                     .build();
         }
         
-        // 출석 챌린지
+        // 실시간 진행 상황 계산
+        int todayTotalCount = (int) getTodayTotalExerciseCount(user, today);
+        int todayHighAccuracyCount = (int) getTodayHighAccuracyCount(user, today);
+        
+        // 퀘스트 1: 출석 체크
         challenges.add(ChallengeItemDto.builder()
-                .quest_title("오늘의 첫 로그인")
-                .quest_type("LOGIN")
+                .quest_title("오늘의 첫 운동하기")
+                .quest_type("ATTENDANCE")
                 .target_value(1)
                 .current_value(challenge.getAchievedAttendance() ? 1 : 0)
                 .reward_mileage(50)
                 .status(getStatus(challenge.getAchievedAttendance(), challenge.getReceivedAttendanceMileage()))
                 .build());
         
-        // Class1 챌린지
+        // 퀘스트 2: 운동 20회 달성
         challenges.add(ChallengeItemDto.builder()
-                .quest_title("운동 1회 완료하기")
+                .quest_title("운동 20회 완료하기")
                 .quest_type("REPS")
-                .target_value(1)
-                .current_value(challenge.getAchievedClass1() ? 1 : 0)
-                .reward_mileage(100)
+                .target_value(20)
+                .current_value(Math.min(todayTotalCount, 20))  // 실시간 카운트
+                .reward_mileage(50)
                 .status(getStatus(challenge.getAchievedClass1(), challenge.getReceivedClass1Mileage()))
                 .build());
         
-        // Class2 챌린지
+        // 퀘스트 3: 정확도 80% 이상 3회
         challenges.add(ChallengeItemDto.builder()
-                .quest_title("운동 3회 완료하기")
-                .quest_type("REPS")
+                .quest_title("정확도 80% 이상 3회 달성")
+                .quest_type("ACCURACY")
                 .target_value(3)
-                .current_value(challenge.getAchievedClass2() ? 3 : 0)
-                .reward_mileage(200)
+                .current_value(Math.min(todayHighAccuracyCount, 3))  // 실시간 카운트
+                .reward_mileage(50)
                 .status(getStatus(challenge.getAchievedClass2(), challenge.getReceivedClass2Mileage()))
-                .build());
-        
-        // Class3 챌린지
-        challenges.add(ChallengeItemDto.builder()
-                .quest_title("운동 5회 완료하기")
-                .quest_type("REPS")
-                .target_value(5)
-                .current_value(challenge.getAchievedClass3() ? 5 : 0)
-                .reward_mileage(300)
-                .status(getStatus(challenge.getAchievedClass3(), challenge.getReceivedClass3Mileage()))
                 .build());
         
         // 5. 응답 생성
@@ -118,5 +121,59 @@ public class ChallengeService {
         } else {
             return "NOT_STARTED";
         }
+    }
+    
+    /**
+     * 오늘 총 운동 횟수 계산
+     */
+    private long getTodayTotalExerciseCount(User user, LocalDate today) {
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
+        
+        List<UserExercise> userExercises = userExerciseRepository.findByUser(user);
+        List<Long> userExerciseIds = userExercises.stream()
+                .map(UserExercise::getId)
+                .collect(Collectors.toList());
+        
+        if (userExerciseIds.isEmpty()) {
+            return 0;
+        }
+        
+        List<ExerciseSet> todayRecords = exerciseSetRepository
+                .findByUserExerciseIdInAndStartedAtAfterOrderByStartedAtAsc(userExerciseIds, startOfDay)
+                .stream()
+                .filter(set -> set.getStartedAt().isBefore(endOfDay))
+                .collect(Collectors.toList());
+        
+        return todayRecords.stream()
+                .mapToLong(ExerciseSet::getTotalCount)
+                .sum();
+    }
+    
+    /**
+     * 오늘 정확도 80% 이상 기록 개수
+     */
+    private long getTodayHighAccuracyCount(User user, LocalDate today) {
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
+        
+        List<UserExercise> userExercises = userExerciseRepository.findByUser(user);
+        List<Long> userExerciseIds = userExercises.stream()
+                .map(UserExercise::getId)
+                .collect(Collectors.toList());
+        
+        if (userExerciseIds.isEmpty()) {
+            return 0;
+        }
+        
+        List<ExerciseSet> todayRecords = exerciseSetRepository
+                .findByUserExerciseIdInAndStartedAtAfterOrderByStartedAtAsc(userExerciseIds, startOfDay)
+                .stream()
+                .filter(set -> set.getStartedAt().isBefore(endOfDay))
+                .collect(Collectors.toList());
+        
+        return todayRecords.stream()
+                .filter(set -> set.getAvgAccuracy().compareTo(BigDecimal.valueOf(80)) >= 0)
+                .count();
     }
 }

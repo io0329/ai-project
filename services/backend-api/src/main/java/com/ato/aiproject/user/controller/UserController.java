@@ -2,6 +2,7 @@ package com.ato.aiproject.user.controller;
 
 import com.ato.aiproject.core.dto.ApiResponse;
 import com.ato.aiproject.user.dto.ChangePasswordRequestDto;
+import com.ato.aiproject.user.dto.UpdateUserInfoCustomResponseDto;
 import com.ato.aiproject.user.dto.UpdateUserInfoRequestDto;
 import com.ato.aiproject.user.dto.UpdateUserInfoResponseDto;
 import com.ato.aiproject.user.dto.UserInfoApiResponseDto;
@@ -94,27 +95,38 @@ public class UserController {
      * 회원 정보 수정
      */
     @PutMapping("/me")
-    public ResponseEntity<ApiResponse<UpdateUserInfoResponseDto>> updateUserInfo(
+    public ResponseEntity<UpdateUserInfoCustomResponseDto> updateUserInfo(
             @RequestHeader("Authorization") String authHeader,
             @RequestBody UpdateUserInfoRequestDto dto) {
         try {
             // Bearer 토큰에서 실제 토큰 추출
             String token = authHeader.replace("Bearer ", "");
             
-            UpdateUserInfoResponseDto response = userService.updateUserInfo(
+            UpdateUserInfoResponseDto userInfo = userService.updateUserInfo(
                 token, 
                 dto.getNickname(), 
                 dto.getBirth_date(), 
                 dto.getSex()
             );
             
-            return ResponseEntity.ok(
-                ApiResponse.success("회원 정보가 성공적으로 수정되었습니다.", response)
-            );
+            // 커스텀 응답 생성
+            UpdateUserInfoCustomResponseDto response = UpdateUserInfoCustomResponseDto.builder()
+                    .success(true)
+                    .result_code(200)
+                    .message("회원 정보가 성공적으로 수정되었습니다.")
+                    .updated_user_info(userInfo)
+                    .build();
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(
-                ApiResponse.error(400, e.getMessage())
-            );
+            UpdateUserInfoCustomResponseDto errorResponse = UpdateUserInfoCustomResponseDto.builder()
+                    .success(false)
+                    .result_code(400)
+                    .message(e.getMessage())
+                    .updated_user_info(null)
+                    .build();
+            
+            return ResponseEntity.badRequest().body(errorResponse);
         }
     }
 }
