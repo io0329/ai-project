@@ -225,6 +225,9 @@ const MemberManagementPage = ({ onDetailClick }) => {
             <h3 className="text-xl font-semibold text-gray-800">
               총 {filteredMembers.length}명의 회원
             </h3>
+            <button className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-lg shadow hover:bg-green-600 flex items-center">
+              <PlusIcon className="w-5 h-5 mr-1" /> 신규 사용자 추가
+            </button>
           </div>
 
           <div className="overflow-x-auto">

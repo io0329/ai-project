@@ -58,8 +58,8 @@ const DashboardPage = ({ onPageChange }) => {
             trend: "up",
           },
           {
-            title: "등록된 운동 갯수",
-            value: `${data.total_exercises_served?.toLocaleString() || 0}개`,
+            title: "총 운동 실행 수",
+            value: `${data.total_exercises_served?.toLocaleString() || 0}회`,
             change: "+0",
             icon: DumbbellIcon,
             color: "text-indigo-600",
