@@ -255,17 +255,19 @@ data class MileageShopData(
     val mileageShop: List<MileageShopItem>
 )
 
-data class MileageShopItem(
-    @SerializedName("exercise_id")
-    val exerciseId: Int,
-    @SerializedName("user_exercise_id")  // ✅ 추가
-    val userExerciseId: Int,
-    @SerializedName("category")
-    val category: String,
-    @SerializedName("exercise")
-    val exercise: String,
-    @SerializedName("amount")
-    val amount: Int
+
+    data class MileageShopItem(
+@SerializedName("exercise_id")
+val exerciseId: Int,
+@SerializedName("user_exercise_id")  // ✅ 추가
+val userExerciseId: Int,
+@SerializedName("category")
+val category: String,
+@SerializedName("exercise")
+val exercise: String,
+@SerializedName("amount")
+val amount: Int
+
 )
 
 // POST /api/users/me/mileage/spend 요청

@@ -150,7 +150,7 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                     Card(
                         onClick = {
                             selectedExercise = exercise.exercise
-                            selectedExerciseId = exercise.exerciseId
+                            selectedExerciseId = exercise.userExerciseId
                             selectedExercisePrice = exercise.amount
                             showUnlockDialog = true
                         },

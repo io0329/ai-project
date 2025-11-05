@@ -7,7 +7,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.219.184:8080/"
+    private const val BASE_URL = "http://10.0.2.2:8080"
     const val USE_MOCK_MODE = false
     var accessToken: String? = null
     var onTokenExpired: (() -> Unit)? = null
@@ -234,10 +234,41 @@ object RetrofitClient {
             message = "마일리지 상점 조회 성공",
             data = MileageShopData(
                 mileageShop = listOf(
-                    MileageShopItem(exerciseId = 3, category = "서서", exercise = "스쿼트", amount = 100),
-                    MileageShopItem(exerciseId = 1, category = "서서", exercise = "스탠딩 니업", amount = 400),
-                    MileageShopItem(exerciseId = 2, category = "엎드린 자세", exercise = "Y - Exercise", amount = 100),
-                    MileageShopItem(exerciseId = 4, category = "엎드린 자세", exercise = "니푸쉬업", amount = 150)
+                    MileageShopItem(
+                        exerciseId = 1,
+                        userExerciseId = 101,
+                        category = "서서",
+                        exercise = "스쿼트",
+                        amount = 100
+                    ),
+                    MileageShopItem(
+                        exerciseId = 2,
+                        userExerciseId = 102,
+                        category = "서서",
+                        exercise = "스탠딩 니업",
+                        amount = 400
+                    ),
+                    MileageShopItem(
+                        exerciseId = 3,
+                        userExerciseId = 103,
+                        category = "엎드린 자세",
+                        exercise = "Y - Exercise",
+                        amount = 100
+                    ),
+                    MileageShopItem(
+                        exerciseId = 4,
+                        userExerciseId = 104,
+                        category = "엎드린 자세",
+                        exercise = "니푸쉬업",
+                        amount = 150
+                    ),
+                    MileageShopItem(
+                        exerciseId = 5,
+                        userExerciseId = 105,
+                        category = "서서",
+                        exercise = "굿모닝",
+                        amount = 200
+                    )
                 )
             )
         )
