@@ -5,7 +5,7 @@ plugins {
 val cameraxVersion = "1.3.3"
 android {
     namespace = "com.example.myapplication"
-    compileSdk = 36
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.example.myapplication"
@@ -30,11 +30,11 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
     kotlinOptions {
-        jvmTarget = "11"
+        jvmTarget = "1.8"
     }
     buildFeatures {
         compose = true
@@ -86,7 +86,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     //가이드페이지때문에 추가
     implementation("com.google.accompanist:accompanist-pager:0.32.0")
-    implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0") // (예시 BOM, 최신 버전을 확인하세요)
+    implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0")
+    // OkHttp 로깅
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     // 또는 Firebase BOM을 이미 사용 중이라면 그것과 연동될 수 있습니다.
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
