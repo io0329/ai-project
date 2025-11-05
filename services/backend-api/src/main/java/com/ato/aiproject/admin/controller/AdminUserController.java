@@ -1,11 +1,15 @@
 package com.ato.aiproject.admin.controller;
 
+import com.ato.aiproject.admin.dto.AdminCreateUserRequestDto;
+import com.ato.aiproject.admin.dto.AdminCreateUserResponseDto;
 import com.ato.aiproject.admin.dto.AdminUpdateUserRequestDto;
 import com.ato.aiproject.admin.dto.AdminUpdateUserResponseDto;
 import com.ato.aiproject.admin.dto.AdminUserDetailDto;
 import com.ato.aiproject.admin.dto.AdminUsersResponseDto;
+import com.ato.aiproject.admin.dto.NewUserInfoDto;
 import com.ato.aiproject.admin.service.AdminUserService;
 import com.ato.aiproject.core.dto.ApiResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,6 +20,40 @@ import org.springframework.web.bind.annotation.*;
 public class AdminUserController {
     
     private final AdminUserService adminUserService;
+    
+    /**
+     * POST /api/admin/users
+     * 신규 사용자 추가
+     */
+    @PostMapping
+    public ResponseEntity<AdminCreateUserResponseDto> createUser(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody AdminCreateUserRequestDto dto) {
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            NewUserInfoDto data = adminUserService.createUser(token, dto);
+            
+            AdminCreateUserResponseDto response = AdminCreateUserResponseDto.builder()
+                    .success(true)
+                    .result_code(201)
+                    .message("사용자 계정이 성공적으로 생성되었습니다.")
+                    .data(data)
+                    .build();
+            
+            return ResponseEntity.status(201).body(response);
+        } catch (Exception e) {
+            AdminCreateUserResponseDto errorResponse = AdminCreateUserResponseDto.builder()
+                    .success(false)
+                    .result_code(400)
+                    .message(e.getMessage())
+                    .data(null)
+                    .build();
+            
+            return ResponseEntity.badRequest().body(errorResponse);
+        }
+    }
     
     /**
      * GET /api/admin/users

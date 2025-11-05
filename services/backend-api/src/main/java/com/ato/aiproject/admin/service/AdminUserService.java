@@ -1,10 +1,12 @@
 package com.ato.aiproject.admin.service;
 
+import com.ato.aiproject.admin.dto.AdminCreateUserRequestDto;
 import com.ato.aiproject.admin.dto.AdminUpdateUserRequestDto;
 import com.ato.aiproject.admin.dto.AdminUpdateUserResponseDto;
 import com.ato.aiproject.admin.dto.AdminUserDetailDto;
 import com.ato.aiproject.admin.dto.AdminUserItemDto;
 import com.ato.aiproject.admin.dto.AdminUsersResponseDto;
+import com.ato.aiproject.admin.dto.NewUserInfoDto;
 import com.ato.aiproject.core.entity.User;
 import com.ato.aiproject.core.jwt.JwtUtil;
 import com.ato.aiproject.core.repository.AdminRepository;
@@ -14,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,8 +31,53 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final AdminRepository adminRepository;
     private final JwtUtil jwtUtil;
+    private final PasswordEncoder passwordEncoder;
     
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    
+    /**
+     * 신규 사용자 추가 (관리자)
+     * @param token JWT 토큰 (관리자)
+     * @param dto 신규 사용자 정보
+     * @return 생성된 사용자 정보
+     */
+    @Transactional
+    public NewUserInfoDto createUser(String token, AdminCreateUserRequestDto dto) {
+        // 1. JWT 토큰 검증 및 관리자 확인
+        String loginId = jwtUtil.getLoginIdFromToken(token);
+        adminRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new RuntimeException("관리자 권한이 필요합니다"));
+        
+        // 2. 아이디 중복 체크
+        if (userRepository.existsByLoginId(dto.getLogin_id())) {
+            throw new RuntimeException("이미 존재하는 아이디입니다");
+        }
+        
+        // 3. 비밀번호 암호화
+        String passwordHash = passwordEncoder.encode(dto.getPassword());
+        
+        // 4. 사용자 생성
+        User newUser = User.builder()
+                .loginId(dto.getLogin_id())
+                .passwordHash(passwordHash)
+                .passwordAlgo("BCrypt")
+                .isVerified(true)  // 관리자가 생성하는 사용자는 자동 인증
+                .nickname(dto.getNickname())
+                .email(null)  // 선택 사항
+                .birthDate(null)  // 선택 사항
+                .sex(null)  // 선택 사항
+                .balanceMileage(0)  // 초기 마일리지 0
+                .role(1)  // 일반 사용자
+                .build();
+        
+        User savedUser = userRepository.save(newUser);
+        
+        // 5. 응답 DTO 생성
+        return NewUserInfoDto.builder()
+                .id(savedUser.getId())
+                .login_id(savedUser.getLoginId())
+                .build();
+    }
     
     /**
      * 전체 사용자 목록 조회
