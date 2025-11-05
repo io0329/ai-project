@@ -258,6 +258,8 @@ data class MileageShopData(
 data class MileageShopItem(
     @SerializedName("exercise_id")
     val exerciseId: Int,
+    @SerializedName("user_exercise_id")  // ✅ 추가
+    val userExerciseId: Int,
     @SerializedName("category")
     val category: String,
     @SerializedName("exercise")
