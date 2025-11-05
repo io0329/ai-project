@@ -1,5 +1,4 @@
 package com.example.myapplication.analysis.counting
-
 import com.google.mlkit.vision.pose.PoseLandmark
 
 object RepCounterFactory {
@@ -17,6 +16,7 @@ object RepCounterFactory {
         val R_KNEE = PoseLandmark.RIGHT_KNEE
         val L_ANKLE = PoseLandmark.LEFT_ANKLE
         val R_ANKLE = PoseLandmark.RIGHT_ANKLE
+
 
         // 15개 운동의 각도 기준 정의
         // (참고: LEFT/RIGHT는 한쪽만 추적하거나, 나중에 양쪽을 모두 추적하도록 로직 추가 가능)
