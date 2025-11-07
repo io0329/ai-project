@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react"; // ⭐️ useCallback 추가
+import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import {
   UserIcon,
@@ -6,21 +6,18 @@ import {
   EditIcon,
   Trash2Icon,
   PlusIcon,
-} from "../components/IconLibrary"; // ⭐️ [FIX] 경로에서 .jsx 제거
-// ⭐️ MemberDetailModal은 App.js에서 관리하므로 여기서 import할 필요가 없습니다.
+} from "../components/IconLibrary";
 
-const MemberManagementPage = ({ onDetailClick }) => {
-  const [members, setMembers] = useState([]); // ⭐️ 전체 마스터 목록
-  const [filteredMembers, setFilteredMembers] = useState([]); // ⭐️ 화면에 표시할 필터링된 목록
+const MemberManagementPage = ({ onDetailClick, onAddClick }) => {
+  const [members, setMembers] = useState([]);
+  const [filteredMembers, setFilteredMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState({
-    // page: 1, // ⭐️ 클라이언트 필터링으로 변경하며 page 상태 제거
-    keyword: "", // 아이디/닉네임 검색
-    status: "전체", // 상태 필터
+    keyword: "",
+    status: "전체",
   });
 
-  // API 호출 함수: GET /api/admin/users (⭐️ 전체 목록 조회로 변경)
   const fetchMembers = useCallback(
     async (showLoading = true) => {
       if (showLoading) setIsLoading(true);
@@ -29,16 +26,11 @@ const MemberManagementPage = ({ onDetailClick }) => {
       const token = localStorage.getItem("adminToken");
       const API_URL = "http://localhost:8080/api/admin/users";
 
-      // ⭐️ [FIX] API 명세(154p)에 따라 쿼리 파라미터 제거 (전체 목록 가정)
-      //    만약 API가 전체 조회를 지원하지 않으면, 페이지네이션 로직이 다시 필요합니다.
-      //    우선 ExerciseManagementPage와 동일하게 전체 조회 로직으로 갑니다.
-
       try {
         const response = await axios.get(API_URL, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
-          // params: params, // ⭐️ 파라미터 제거
         });
 
         if (response.data.success && response.data.data.users) {
@@ -46,9 +38,8 @@ const MemberManagementPage = ({ onDetailClick }) => {
             ...user,
             status: user.status || "정상",
           }));
-          setMembers(memberList); // ⭐️ 마스터 목록 설정
+          setMembers(memberList);
 
-          // ⭐️ [FIX] 삭제 또는 추가 후 재조회 시, 현재 필터 유지
           const currentFiltered = memberList.filter((member) => {
             const keywordLower = filter.keyword.toLowerCase();
             const matchKeyword =
@@ -58,7 +49,7 @@ const MemberManagementPage = ({ onDetailClick }) => {
               filter.status === "전체" || member.status === filter.status;
             return matchKeyword && matchStatus;
           });
-          setFilteredMembers(currentFiltered); // ⭐️ 필터링된 목록 설정
+          setFilteredMembers(currentFiltered);
         } else {
           throw new Error(response.data.message || "회원 목록 조회 실패");
         }
@@ -66,15 +57,14 @@ const MemberManagementPage = ({ onDetailClick }) => {
         console.error("회원 목록 API 오류:", err.response?.data || err.message);
         setError("회원 목록을 불러오는 데 실패했습니다. (콘솔 확인)");
         setMembers([]);
-        setFilteredMembers([]); // ⭐️ 에러 시 필터 목록도 비움
+        setFilteredMembers([]);
       } finally {
         if (showLoading) setIsLoading(false);
       }
     },
-    [filter] // ⭐️ filter 의존성 추가
+    [filter]
   );
 
-  // API 호출 함수: DELETE /api/admin/users/{userId} (171p)
   const handleDeleteMember = async (userId, nickname) => {
     if (
       !window.confirm(
@@ -96,7 +86,6 @@ const MemberManagementPage = ({ onDetailClick }) => {
 
       if (response.data.success) {
         console.log(`회원 [${nickname}] 삭제 성공.`);
-        // ⭐️ [FIX] 목록에서 즉시 제거 대신 fetchMembers 호출 (로딩 없이)
         fetchMembers(false);
       } else {
         throw new Error(response.data.message || "회원 삭제 실패");
@@ -111,23 +100,19 @@ const MemberManagementPage = ({ onDetailClick }) => {
     }
   };
 
-  // ⭐️ [FIX] 최초 로딩 시 1회만 실행
   useEffect(() => {
     fetchMembers(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // ⭐️ 의존성 배열 비워서 마운트 시 1회만 호출
+  }, []);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
-    setFilter((prev) => ({ ...prev, [name]: value })); // ⭐️ page: 1 리셋 제거
+    setFilter((prev) => ({ ...prev, [name]: value }));
   };
 
-  // ⭐️ [FIX] handleSearch -> handleFilterApply로 변경 (클라이언트 필터링)
   const handleFilterApply = () => {
     setIsLoading(true);
     const filtered = members.filter((member) => {
       const keywordLower = filter.keyword.toLowerCase();
-      // ⭐️ 닉네임 또는 로그인 ID 검색
       const matchKeyword =
         member.login_id.toLowerCase().includes(keywordLower) ||
         member.nickname.toLowerCase().includes(keywordLower);
@@ -146,7 +131,6 @@ const MemberManagementPage = ({ onDetailClick }) => {
     <div className="space-y-8">
       <h2 className="text-3xl font-bold text-gray-800">회원 관리</h2>
 
-      {/* 🔍 필터 및 검색 섹션 */}
       <div className="bg-white p-6 rounded-xl shadow-md border border-gray-100">
         <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center">
           <FilterIcon className="w-5 h-5 mr-2 text-indigo-500" /> 회원 검색 및
@@ -179,19 +163,17 @@ const MemberManagementPage = ({ onDetailClick }) => {
               <option value="전체">전체</option>
               <option value="정상">정상</option>
               <option value="정지">정지</option>
-              {/* ⭐️ [FIX] ExerciseManagementPage에는 없는 옵션이므로 일단 유지 */}
               <option value="휴면">휴면</option>
               <option value="영구정지">영구정지</option>
             </select>
           </div>
           <div className="space-y-1 self-end lg:col-span-2">
             <button
-              onClick={handleFilterApply} // ⭐️ [FIX] handleFilterApply로 변경
+              onClick={handleFilterApply}
               className="w-full px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg shadow hover:bg-indigo-700 flex items-center justify-center disabled:bg-indigo-400"
               disabled={isLoading}
             >
               <UserIcon className="w-5 h-5 mr-1" />
-              {/* ⭐️ [FIX] 로딩 텍스트 조건 변경 */}
               {isLoading && filteredMembers.length === 0
                 ? "조회 중..."
                 : "회원 조회"}
@@ -200,15 +182,12 @@ const MemberManagementPage = ({ onDetailClick }) => {
         </div>
       </div>
 
-      {/* 에러 메시지 */}
       {error && (
         <div className="p-3 bg-red-100 text-red-700 font-medium rounded-lg border border-red-200">
           {error}
         </div>
       )}
 
-      {/* 로딩 상태 */}
-      {/* ⭐️ [FIX] 로딩 조건 변경 */}
       {isLoading && filteredMembers.length === 0 && (
         <div className="bg-white p-6 rounded-xl shadow-md border border-gray-100">
           <div className="text-center p-10 text-indigo-600 font-medium">
@@ -217,15 +196,16 @@ const MemberManagementPage = ({ onDetailClick }) => {
         </div>
       )}
 
-      {/* 회원 목록 테이블 */}
-      {/* ⭐️ [FIX] !isLoading 조건 추가 */}
       {!isLoading && (
         <div className="bg-white p-6 rounded-xl shadow-md border border-gray-100">
           <div className="flex justify-between items-center mb-4 border-b pb-2">
             <h3 className="text-xl font-semibold text-gray-800">
               총 {filteredMembers.length}명의 회원
             </h3>
-            <button className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-lg shadow hover:bg-green-600 flex items-center">
+            <button
+              onClick={onAddClick}
+              className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-lg shadow hover:bg-green-600 flex items-center"
+            >
               <PlusIcon className="w-5 h-5 mr-1" /> 신규 사용자 추가
             </button>
           </div>
@@ -255,7 +235,6 @@ const MemberManagementPage = ({ onDetailClick }) => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {/* ⭐️ [FIX] filteredMembers.length > 0 조건 추가 */}
                 {filteredMembers.length > 0 ? (
                   filteredMembers.map((member) => (
                     <tr key={member.user_id} className="hover:bg-gray-50">
@@ -279,7 +258,7 @@ const MemberManagementPage = ({ onDetailClick }) => {
                               : member.status === "정지" ||
                                 member.status === "영구정지"
                               ? "bg-red-100 text-red-800"
-                              : "bg-yellow-100 text-yellow-800" // ⭐️ 휴면 등 기타 상태
+                              : "bg-yellow-100 text-yellow-800"
                           }`}
                         >
                           {member.status}
@@ -308,7 +287,6 @@ const MemberManagementPage = ({ onDetailClick }) => {
                     </tr>
                   ))
                 ) : (
-                  // ⭐️ [FIX] 결과 없음 행 추가
                   <tr>
                     <td
                       colSpan="6"
