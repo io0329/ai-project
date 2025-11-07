@@ -58,7 +58,15 @@ import com.example.myapplication.ui.theme.AccentOrange
 import com.example.myapplication.ui.theme.AccentYellow
 import com.example.myapplication.ui.theme.LightGray
 import com.example.myapplication.ui.theme.PrimaryBlue
+import com.example.myapplication.data.ExerciseDetail
+import com.example.myapplication.data.ExerciseDetailRepository
+import androidx.compose.foundation.lazy.LazyColumn
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import com.example.myapplication.R
 
 // ✅ Document 9의 UI + Document 10의 API 방식
 @Composable
@@ -537,6 +545,9 @@ fun ExerciseDetailScreen(
     onModeSelected: (String) -> Unit
 ) {
     var showModeDialog by remember { mutableStateOf(false) }
+    val exerciseDetail = remember(exerciseName) {
+        ExerciseDetailRepository.getExerciseDetail(exerciseName)
+    }
 
     Scaffold(
         topBar = {
@@ -550,87 +561,401 @@ fun ExerciseDetailScreen(
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(24.dp)
-        ) {
-            Card(
+        if (exerciseDetail == null) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(250.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E8E8))
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "🏋️",
-                            fontSize = 80.sp
-                        )
-                        Text(
-                            text = "$exerciseName 예시 이미지",
-                            fontSize = 16.sp,
-                            color = Color.Gray,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("운동 정보를 찾을 수 없습니다", fontSize = 18.sp)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = onBack) {
+                        Text("뒤로 가기")
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "운동 설명",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F8F8))
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    val description = """
-                        $exerciseName 은(는) 효과적인 운동입니다.
-                        
-                        ✓ 주요 효과:
-                        - 근력 강화
-                        - 체력 향상
-                        - 자세 교정
-                        
-                        ✓ 운동 방법:
-                        1. 올바른 자세로 준비합니다
-                        2. 천천히 동작을 수행합니다
-                        3. 호흡을 유지합니다
-                        4. 반복합니다
-                    """.trimIndent()
-
-                    Text(
-                        text = description,
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Button(
-                onClick = { showModeDialog = true },
+        } else {
+            LazyColumn(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
+                    .fillMaxSize()
+                    .padding(padding)
+                    .background(LightGray)
             ) {
-                Text("운동 시작하기", fontSize = 18.sp)
+                // ✅ 운동 이미지 카드 (새로 추가)
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(20.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // ✅ 실제 운동 이미지 표시
+                            if (exerciseDetail.imageResId != null) {
+                                Image(
+                                    painter = painterResource(id = exerciseDetail.imageResId),
+                                    contentDescription = "${exerciseDetail.name} 예시 이미지",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(280.dp)
+                                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                // 이미지가 없을 경우 기본 아이콘
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(280.dp)
+                                        .background(Color(0xFFE8E8E8)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text("🏋️", fontSize = 80.sp)
+                                        Text(
+                                            "이미지 준비중",
+                                            fontSize = 14.sp,
+                                            color = Color.Gray,
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 운동 이름 및 영문명
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = exerciseDetail.name,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = exerciseDetail.englishName,
+                                    fontSize = 16.sp,
+                                    color = Color.Gray,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = PrimaryBlue.copy(alpha = 0.15f)
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = exerciseDetail.category,
+                                        fontSize = 14.sp,
+                                        color = PrimaryBlue,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 운동 설명
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "📝 운동 설명",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentOrange
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = exerciseDetail.description,
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp,
+                                color = Color.DarkGray
+                            )
+                        }
+                    }
+                }
+
+                // 주요 근육
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "💪 주요 타겟 근육",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentGreen
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                exerciseDetail.targetMuscles.forEach { muscle ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = AccentGreen.copy(alpha = 0.15f)
+                                        ),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = muscle,
+                                            fontSize = 12.sp,
+                                            color = AccentGreen,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 주요 효과
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "✨ 주요 효과",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryBlue
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            exerciseDetail.benefits.forEach { benefit ->
+                                Row(
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Text(
+                                        text = "•",
+                                        fontSize = 14.sp,
+                                        color = PrimaryBlue,
+                                        modifier = Modifier.padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = benefit,
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 올바른 방법
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "✅ 올바른 방법",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentGreen
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            exerciseDetail.instructions.forEachIndexed { index, instruction ->
+                                Row(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = AccentGreen
+                                        ),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.padding(end = 12.dp)
+                                    ) {
+                                        Text(
+                                            text = "${index + 1}",
+                                            fontSize = 12.sp,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = instruction,
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 주의사항
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "⚠️ 주의사항",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentOrange
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            exerciseDetail.cautions.forEach { caution ->
+                                Row(
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Text(
+                                        text = "⚠",
+                                        fontSize = 14.sp,
+                                        color = AccentOrange,
+                                        modifier = Modifier.padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = caution,
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
+                                        color = Color.DarkGray,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // AI 인식 정보
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = PrimaryBlue.copy(alpha = 0.1f)
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "🤖 AI 자세 인식 정보",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryBlue
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                                Text(
+                                    text = "중요 부위: ",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryBlue
+                                )
+                                Text(
+                                    text = exerciseDetail.aiRecognition.keyLandmarks,
+                                    fontSize = 14.sp,
+                                    color = Color.DarkGray
+                                )
+                            }
+
+                            Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                                Text(
+                                    text = "인식 타입: ",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryBlue
+                                )
+                                Text(
+                                    text = if (exerciseDetail.aiRecognition.detectionType == "peak") "최고점 감지" else "최저점 감지",
+                                    fontSize = 14.sp,
+                                    color = Color.DarkGray
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = exerciseDetail.aiRecognition.recognitionMethod,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                                color = Color.DarkGray,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Color.White,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(12.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 운동 시작하기 버튼
+                item {
+                    Button(
+                        onClick = { showModeDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                            .height(56.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryBlue
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("운동 시작하기", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // 하단 여백
+                item {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }
@@ -648,7 +973,8 @@ fun ExerciseDetailScreen(
                             showModeDialog = false
                             onModeSelected("교정")
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
                     ) {
                         Text("교정 모드")
                     }
@@ -657,7 +983,8 @@ fun ExerciseDetailScreen(
                             showModeDialog = false
                             onModeSelected("기록")
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
                     ) {
                         Text("기록 모드")
                     }
@@ -666,7 +993,8 @@ fun ExerciseDetailScreen(
                             showModeDialog = false
                             onModeSelected("경쟁")
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
                     ) {
                         Text("경쟁 모드")
                     }
