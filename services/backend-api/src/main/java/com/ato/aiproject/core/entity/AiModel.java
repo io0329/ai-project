@@ -1,67 +1,59 @@
 package com.ato.aiproject.core.entity;
-
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties; // [추가]
+// [수정] JsonIdentityInfo, ObjectIdGenerators 임포트 삭제
+import com.fasterxml.jackson.annotation.JsonIgnore; // [추가]
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp; // Import for UpdateTimestamp
+import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
 @Getter @Setter
-// Check if the actual table name is lowercase 'ai_models' as seen in logs
-// If so, use @Table(name = "ai_models") instead
 @Table(name = "ai_models")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"}) // [이 줄을 추가]
+// [수정] @JsonIdentityInfo 제거
 public class AiModel {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // --- Relationship with Exercise ---
+    // [수정] @JsonIgnore 추가 (JSON 변환 시 이 필드를 무시)
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "exercise_id", nullable = false)
-    private Exercise exercise; // Added the field declaration for the relationship
+    private Exercise exercise;
 
-    // It's good practice to map this column explicitly, even if names match
+    // AIManagerPage.jsx는 이 필드를 사용하므로 JSON에 포함됩니다.
     @Column(name = "exercise_name", nullable = false)
     private String exerciseName;
 
+    // ... (이하 모든 필드 동일) ...
     @Column(nullable = false)
     private String version;
 
-    // Assuming DB columns are 'accuracy' and 'loss'
     private Double accuracy;
     private Double loss;
 
-    // Explicitly map f1Macro to f1macro column (as seen in DB image)
     @Column(name = "f1_macro")
     private Double f1Macro;
 
-    // --- Explicit Column Mapping for File Paths ---
-    @Column(name = "h5_path") // Maps to h5_path in DB
+    @Column(name = "h5_path")
     private String h5Path;
 
-    @Column(name = "tflite_path") // Maps to tflite_path in DB
+    @Column(name = "tflite_path")
     private String tflitePath;
 
-    @Column(name = "plot_path") // Maps to plot_path in DB
+    @Column(name = "plot_path")
     private String plotPath;
 
-    // --- Other Fields ---
-    @Column(name = "is_active", nullable = false) // Map to is_active in DB
-    private boolean isActive = false; // Default is inactive
-
-    @CreationTimestamp // Automatically set on creation
-    @Column(name = "created_at", nullable = false, updatable = false) // Map to created_at
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp // Automatically set on update
-    @Column(name = "updated_at", nullable = false) // Map to updated_at
-    private LocalDateTime updatedAt; // Added updatedAt field
-
-    // Lombok's @Getter and @Setter will automatically generate:
-    // public Exercise getExercise() { return exercise; }
-    // public void setExercise(Exercise exercise) { this.exercise = exercise; }
-    // along with getters/setters for all other fields.
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 }

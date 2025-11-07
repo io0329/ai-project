@@ -100,6 +100,7 @@ public class AdminExerciseService {
                 .category(convertCategoryToKorean(exercise.getCategory()))
                 .description(exercise.getDescription())
                 .price_mileage(exercise.getPriceMileage() != null ? exercise.getPriceMileage() : 500)
+                .ai_model_id(exercise.getAiModel() != null ? exercise.getAiModel().getId() : null)
                 .sample_video_url(exercise.getSampleVideoUrl())
                 .created_at(exercise.getCreatedAt().format(DATE_TIME_FORMATTER))
                 .build();
