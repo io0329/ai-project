@@ -1,7 +1,7 @@
 package com.ato.aiproject.core.config;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Value; // 1. @Value import
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -10,21 +10,19 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer; // 2. WebMvcConfigurer import
 
-import java.nio.file.Paths;
-import java.util.Arrays;
+import java.nio.file.Paths; // 3. Paths import
 
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
-public class SecurityConfig implements WebMvcConfigurer { // WebMvcConfigurer 구현
+public class SecurityConfig implements WebMvcConfigurer { // 4. WebMvcConfigurer 구현
 
-    // --- 정적 리소스(이미지) 매핑을 위해 ---
+    // --- 정적 리소스(이미지) 매핑 ---
+
+    // 5. application.yml의 값을 주입받음
     @Value("${ai.project.root}")
     private String aiProjectRoot;
 
@@ -37,13 +35,19 @@ public class SecurityConfig implements WebMvcConfigurer { // WebMvcConfigurer �
         // React가 요청할 URL 패턴
         String resourcePath = "/ai/models/plots/**";
 
-        // 서버 디스크의 실제 파일 경로
+        // 6. 주입받은 aiProjectRoot 값과 "ai/models/plots"를 조합
         String fileLocation = "file:" + Paths.get(aiProjectRoot, "ai/models/plots").toAbsolutePath().toString() + "/";
+
+        // (디버깅용) 콘솔에 실제 매핑 경로 출력
+        System.out.println("=========================================================");
+        System.out.println("Resource Path (URL): " + resourcePath);
+        System.out.println("File Location (Disk): " + fileLocation);
+        System.out.println("=========================================================");
 
         registry.addResourceHandler(resourcePath)
                 .addResourceLocations(fileLocation);
     }
-    // --- [추가 끝] ---
+    // --- [ 설정 끝 ] ---
 
 
     // --- SecurityConfig 보안 설정 ---
@@ -51,43 +55,21 @@ public class SecurityConfig implements WebMvcConfigurer { // WebMvcConfigurer �
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
-            // 1. CORS 설정 적용 (필수)
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
+            // 7. .cors() 설정 제거 (CorsConfig가 처리)
 
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // --- [ ⬇️ 403 오류 해결을 위한 핵심 코드 ⬇️ ] ---
-                // 2. /api/admin/ 하위의 "모든" 경로(/**)를 허용합니다.
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/users/**").permitAll()
-                .requestMatchers("/api/admin/**").permitAll() // ⬅️ "운동"과 "ai-models"가 모두 포함됨
-
-                // 3. Plot 이미지 경로 권한 추가 (필수)
-                .requestMatchers("/ai/models/plots/**").permitAll()
-                // --- [ ⬆️ 403 오류 해결을 위한 핵심 코드 ⬆️ ] ---
+                .requestMatchers("/api/admin/**").permitAll()
+                .requestMatchers("/ai/models/plots/**").permitAll() // 이미지 경로 허용
 
                 .anyRequest().authenticated()
             );
 
         return http.build();
-    }
-
-    // 4. CORS 설정 Bean (필수)
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration configuration = new CorsConfiguration();
-
-        // React 앱 주소 (예: 3000번 포트)
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://127.0.0.1:3000"));
-
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("*"));
-        configuration.setAllowCredentials(true);
-
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration); // 모든 경로에 적용
-        return source;
     }
 
     @Bean
