@@ -66,7 +66,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import com.example.myapplication.R
+import com.example.myapplication.ui.screens.exercise.ExerciseMode
 
 // ✅ Document 9의 UI + Document 10의 API 방식
 @Composable
@@ -977,7 +977,7 @@ fun ExerciseDetailScreen(
                     Button(
                         onClick = {
                             showModeDialog = false
-                            onModeSelected("교정")
+                            onModeSelected(ExerciseMode.Correct)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
@@ -987,7 +987,7 @@ fun ExerciseDetailScreen(
                     Button(
                         onClick = {
                             showModeDialog = false
-                            onModeSelected("기록")
+                            onModeSelected(ExerciseMode.Record)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
@@ -997,7 +997,7 @@ fun ExerciseDetailScreen(
                     Button(
                         onClick = {
                             showModeDialog = false
-                            onModeSelected("경쟁")
+                            onModeSelected(ExerciseMode.Competition)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)

@@ -26,6 +26,7 @@ import com.example.myapplication.ui.screens.record.*
 import com.example.myapplication.ui.screens.exercise.ExerciseCameraScreen
 import com.example.myapplication.ui.screens.exercise.ExerciseDetailScreen
 import com.example.myapplication.ui.screens.exercise.ExerciseListTab
+import com.example.myapplication.ui.screens.exercise.ExerciseMode
 
 
 
@@ -126,10 +127,9 @@ fun FitnessApp() {
             onModeSelected = { mode ->
                 // ✅ 모드에 따라 ExerciseCameraScreen 호출
                 currentScreen = when (mode) {
-                    "교정" -> "camera_correction"
-                    "기록" -> "camera_record"
-                    "경쟁" -> "camera_competition"
-                    else -> "home"
+                    ExerciseMode.Correct     -> "camera_correction"
+                    ExerciseMode.Record      -> "camera_record"
+                    ExerciseMode.Competition -> "camera_competition"
                 }
             }
         )
