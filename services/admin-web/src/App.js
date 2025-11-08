@@ -97,7 +97,7 @@ const App = () => {
             }
           } else if (status === 403) {
             console.error("권한 오류 (403). 강제 로그아웃합니다.");
-            logout();
+            //logout();
           }
         } else if (error.message === "Network Error") {
           console.error("네트워크 오류: 서버에 연결할 수 없습니다.");
