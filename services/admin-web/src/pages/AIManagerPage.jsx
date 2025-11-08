@@ -41,16 +41,20 @@ const AIManagerPage = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (response.data.success && response.data.ai_models && response.data.exercises) {
-
+      if (
+        response.data.success &&
+        response.data.ai_models &&
+        response.data.exercises
+      ) {
         // --- [ ⬇️ [수정] 활성화 상태 판별 로직 ⬇️ ] ---
 
         // 1. "활성화" 정보를 빠르게 찾기 위한 맵(Map) 생성
         //    (예: { "squat": 42, "pushup": 15 })
         //    (의미: "squat"의 활성 모델은 42번이다)
         const activeModelMap = new Map();
-        response.data.exercises.forEach(ex => {
-          if (ex.aiModel) { // aiModel 필드가 null이 아니면
+        response.data.exercises.forEach((ex) => {
+          if (ex.aiModel) {
+            // aiModel 필드가 null이 아니면
             // [수정] Key를 ex.id 대신 ex.name으로 변경
             activeModelMap.set(ex.name, ex.aiModel.id);
           }
@@ -78,7 +82,10 @@ const AIManagerPage = () => {
         throw new Error(response.data.message || "AI 모델 목록 조회 실패");
       }
     } catch (err) {
-      console.error("AI 모델 목록 API 오류:", err.response?.data || err.message);
+      console.error(
+        "AI 모델 목록 API 오류:",
+        err.response?.data || err.message
+      );
       setError("AI 모델 목록을 불러오는 데 실패했습니다.");
       setModels([]);
     } finally {
@@ -136,9 +143,7 @@ const AIManagerPage = () => {
         "AI 모델 활성화 API 오류:",
         err.response?.data || err.message
       );
-      setError(
-        `모델 활성화 실패: ${err.response?.data?.error || err.message}`
-      );
+      setError(`모델 활성화 실패: ${err.response?.data?.error || err.message}`);
     }
   };
 
@@ -172,9 +177,7 @@ const AIManagerPage = () => {
         "AI 모델 삭제 API 오류:",
         err.response?.data || err.message
       );
-      setError(
-        `삭제 실패: ${err.response?.data?.error || err.message}`
-      );
+      setError(`삭제 실패: ${err.response?.data?.error || err.message}`);
     }
   };
 
@@ -210,7 +213,7 @@ const AIManagerPage = () => {
 
           const imageResponse = await axios.get(imageApiUrl, {
             headers: { Authorization: `Bearer ${token}` },
-            responseType: 'blob',
+            responseType: "blob",
           });
 
           const imageUrl = URL.createObjectURL(imageResponse.data);
@@ -236,7 +239,6 @@ const AIManagerPage = () => {
     };
   }, [plotImageUrl]);
 
-
   // 페이지 로드 시, 두 API 모두 호출
   useEffect(() => {
     fetchAIModels();
@@ -259,7 +261,6 @@ const AIManagerPage = () => {
     fetchTrainingJobs();
   };
 
-
   // --- 렌더링 ---
 
   const renderContent = () => {
@@ -272,9 +273,7 @@ const AIManagerPage = () => {
             </div>
           )}
           <div className="flex justify-between items-center p-4 bg-white rounded-lg shadow-md border-l-4 border-indigo-500">
-            <h3 className="text-xl font-semibold text-gray-800">
-              모델 관리
-            </h3>
+            <h3 className="text-xl font-semibold text-gray-800">모델 관리</h3>
             <div className="flex space-x-2">
               <button
                 onClick={handleRefresh}
@@ -291,10 +290,7 @@ const AIManagerPage = () => {
             </div>
           </div>
 
-          <TrainingJobsList
-            jobs={trainingJobs}
-            onRefresh={fetchTrainingJobs}
-          />
+          <TrainingJobsList jobs={trainingJobs} onRefresh={fetchTrainingJobs} />
 
           {isLoading ? (
             <div className="text-center p-10 text-indigo-600 font-medium">
@@ -363,7 +359,9 @@ const AIManagerPage = () => {
                         {model.f1Macro ? model.f1Macro.toFixed(4) : "N/A"}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {model.createdAt ? model.createdAt.split("T")[0] : "N/A"}
+                        {model.createdAt
+                          ? model.createdAt.split("T")[0]
+                          : "N/A"}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         {/* --- [ ⬇️ 수정된 부분 ⬇️ ] --- */}
@@ -509,7 +507,8 @@ const AIManagerPage = () => {
                   />
                 ) : (
                   <div className="h-64 flex items-center justify-center text-gray-400 border border-dashed p-4">
-                    저장된 그래프 이미지가 없습니다. (plot_path is null or empty)
+                    저장된 그래프 이미지가 없습니다. (plot_path is null or
+                    empty)
                   </div>
                 )}
               </div>
