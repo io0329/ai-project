@@ -221,6 +221,16 @@ public class RecordService {
             }
         }
         
+        // 퀘스트 4: 오늘 운동 시간 5분(300초) 이상 달성
+        if (!challenge.getAchievedClass3() || challenge.getReceivedClass3Mileage() == null) {
+            long todayTotalDuration = getTodayTotalDuration(user, today);
+            if (todayTotalDuration >= 300 && challenge.getReceivedClass3Mileage() == null) {
+                challenge.setAchievedClass3(true);
+                MileageLedger mileage = giveMileageReward(user, QUEST_REWARD, "일일퀘스트: 운동 시간 5분 이상 달성");
+                challenge.setReceivedClass3Mileage(mileage);
+            }
+        }
+        
         challengeRepository.save(challenge);
     }
     
@@ -276,6 +286,33 @@ public class RecordService {
         return todayRecords.stream()
                 .filter(set -> set.getAvgAccuracy().compareTo(BigDecimal.valueOf(80)) >= 0)
                 .count();
+    }
+    
+    /**
+     * 오늘 총 운동 시간 계산 (초 단위)
+     */
+    private long getTodayTotalDuration(User user, LocalDate today) {
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
+        
+        List<UserExercise> userExercises = userExerciseRepository.findByUser(user);
+        List<Long> userExerciseIds = userExercises.stream()
+                .map(UserExercise::getId)
+                .collect(Collectors.toList());
+        
+        if (userExerciseIds.isEmpty()) {
+            return 0;
+        }
+        
+        List<ExerciseSet> todayRecords = exerciseSetRepository
+                .findByUserExerciseIdInAndStartedAtAfterOrderByStartedAtAsc(userExerciseIds, startOfDay)
+                .stream()
+                .filter(set -> set.getStartedAt().isBefore(endOfDay))
+                .collect(Collectors.toList());
+        
+        return todayRecords.stream()
+                .mapToLong(ExerciseSet::getTotalDurationSec)
+                .sum();
     }
     
     /**

@@ -67,6 +67,7 @@ public class ChallengeService {
         // 실시간 진행 상황 계산
         int todayTotalCount = (int) getTodayTotalExerciseCount(user, today);
         int todayHighAccuracyCount = (int) getTodayHighAccuracyCount(user, today);
+        int todayTotalDuration = (int) getTodayTotalDuration(user, today);
         
         // 퀘스트 1: 출석 체크
         challenges.add(ChallengeItemDto.builder()
@@ -96,6 +97,16 @@ public class ChallengeService {
                 .current_value(Math.min(todayHighAccuracyCount, 3))  // 실시간 카운트
                 .reward_mileage(50)
                 .status(getStatus(challenge.getAchievedClass2(), challenge.getReceivedClass2Mileage()))
+                .build());
+        
+        // 퀘스트 4: 운동 시간 5분(300초) 이상
+        challenges.add(ChallengeItemDto.builder()
+                .quest_title("운동 시간 5분 이상 달성")
+                .quest_type("DURATION")
+                .target_value(300)
+                .current_value(Math.min(todayTotalDuration, 300))  // 실시간 카운트
+                .reward_mileage(50)
+                .status(getStatus(challenge.getAchievedClass3(), challenge.getReceivedClass3Mileage()))
                 .build());
         
         // 5. 응답 생성
@@ -175,5 +186,32 @@ public class ChallengeService {
         return todayRecords.stream()
                 .filter(set -> set.getAvgAccuracy().compareTo(BigDecimal.valueOf(80)) >= 0)
                 .count();
+    }
+    
+    /**
+     * 오늘 총 운동 시간 계산 (초 단위)
+     */
+    private long getTodayTotalDuration(User user, LocalDate today) {
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
+        
+        List<UserExercise> userExercises = userExerciseRepository.findByUser(user);
+        List<Long> userExerciseIds = userExercises.stream()
+                .map(UserExercise::getId)
+                .collect(Collectors.toList());
+        
+        if (userExerciseIds.isEmpty()) {
+            return 0;
+        }
+        
+        List<ExerciseSet> todayRecords = exerciseSetRepository
+                .findByUserExerciseIdInAndStartedAtAfterOrderByStartedAtAsc(userExerciseIds, startOfDay)
+                .stream()
+                .filter(set -> set.getStartedAt().isBefore(endOfDay))
+                .collect(Collectors.toList());
+        
+        return todayRecords.stream()
+                .mapToLong(ExerciseSet::getTotalDurationSec)
+                .sum();
     }
 }

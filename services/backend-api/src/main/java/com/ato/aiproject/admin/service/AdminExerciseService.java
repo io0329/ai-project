@@ -1,9 +1,14 @@
 package com.ato.aiproject.admin.service;
 
 import com.ato.aiproject.admin.dto.*;
+import com.ato.aiproject.core.entity.Admin;
+import com.ato.aiproject.core.entity.EditLog;
+import com.ato.aiproject.core.entity.DeleteLog;
 import com.ato.aiproject.core.entity.Exercise;
 import com.ato.aiproject.core.jwt.JwtUtil;
 import com.ato.aiproject.core.repository.AdminRepository;
+import com.ato.aiproject.core.repository.EditLogRepository;
+import com.ato.aiproject.core.repository.DeleteLogRepository;
 import com.ato.aiproject.core.repository.ExerciseRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -12,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -22,6 +28,8 @@ public class AdminExerciseService {
 
     private final AdminRepository adminRepository;
     private final ExerciseRepository exerciseRepository;
+    private final EditLogRepository editLogRepository;
+    private final DeleteLogRepository deleteLogRepository;
     private final JwtUtil jwtUtil;
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -126,7 +134,7 @@ public class AdminExerciseService {
         String loginId = jwtUtil.getLoginIdFromToken(token);
 
         // 2. 관리자 조회
-        adminRepository.findByLoginId(loginId)
+        Admin admin = adminRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new RuntimeException("관리자를 찾을 수 없습니다"));
 
         // 3. 카테고리 변환 및 검증
@@ -155,7 +163,11 @@ public class AdminExerciseService {
         // 6. 저장
         Exercise savedExercise = exerciseRepository.save(exercise);
 
-        // 7. 응답 생성
+        // 7. 로그 기록
+        saveEditLog(admin.getId(), EditLog.ActionType.INSERT, "EXERCISES", savedExercise.getId(), 
+                    "NAME", savedExercise.getName(), "신규 운동 추가: " + savedExercise.getName());
+
+        // 8. 응답 생성
         return CreateExerciseResponseDto.builder()
                 .success(true)
                 .result_code(201)
@@ -200,7 +212,7 @@ public class AdminExerciseService {
         String loginId = jwtUtil.getLoginIdFromToken(token);
 
         // 2. 관리자 조회
-        adminRepository.findByLoginId(loginId)
+        Admin admin = adminRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new RuntimeException("관리자를 찾을 수 없습니다"));
 
         // 3. 운동 조회
@@ -216,6 +228,9 @@ public class AdminExerciseService {
                 Exercise.ExerciseCategory category = convertKoreanToCategory(dto.getCategory());
                 exercise.setCategory(category);
                 hasChanges = true;
+                // 로그 기록
+                saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId, 
+                           "CATEGORY", dto.getCategory(), "운동 카테고리 수정");
             } catch (IllegalArgumentException e) {
                 throw new RuntimeException("유효하지 않은 카테고리입니다. '서서', '앉아서', '누워서' 중 하나를 입력하세요.");
             }
@@ -225,12 +240,18 @@ public class AdminExerciseService {
         if (dto.getDescription() != null && !dto.getDescription().isEmpty()) {
             exercise.setDescription(dto.getDescription());
             hasChanges = true;
+            // 로그 기록
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId, 
+                       "DESCRIPTION", dto.getDescription(), "운동 설명 수정");
         }
 
         // 7. price_mileage 수정
         if (dto.getPrice_mileage() != null) {
             exercise.setPriceMileage(dto.getPrice_mileage());
             hasChanges = true;
+            // 로그 기록
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId, 
+                       "PRICE_MILEAGE", String.valueOf(dto.getPrice_mileage()), "운동 가격 수정");
         }
 
         // 8. 변경사항이 없으면 에러
@@ -270,17 +291,22 @@ public class AdminExerciseService {
         String loginId = jwtUtil.getLoginIdFromToken(token);
 
         // 2. 관리자 조회
-        adminRepository.findByLoginId(loginId)
+        Admin admin = adminRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new RuntimeException("관리자를 찾을 수 없습니다"));
 
         // 3. 운동 조회
         Exercise exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> new RuntimeException("존재하지 않는 운동입니다"));
 
+        String exerciseName = exercise.getName();
+
         // 4. 삭제
         exerciseRepository.delete(exercise);
 
-        // 5. 응답 생성
+        // 5. 삭제 로그 기록
+        saveDeleteLog(admin.getId(), "EXERCISES", exerciseId, "운동 삭제: " + exerciseName);
+
+        // 6. 응답 생성
         return DeleteExerciseResponseDto.builder()
                 .success(true)
                 .result_code(200)
@@ -310,5 +336,40 @@ public class AdminExerciseService {
             default:
                 throw new IllegalArgumentException("유효하지 않은 카테고리입니다");
         }
+    }
+
+    /**
+     * 수정 로그 저장
+     */
+    private void saveEditLog(Long adminId, EditLog.ActionType action, String tableName, 
+                            Long targetId, String column, String value, String description) {
+        EditLog log = EditLog.builder()
+                .editorType(EditLog.EditorType.ADMIN)
+                .editorId(adminId)
+                .action(action)
+                .editedTable(tableName)
+                .editedId(targetId)
+                .editedColumn(column)
+                .afterValue(value)
+                .editedAt(LocalDateTime.now())
+                .description(description)
+                .build();
+        
+        editLogRepository.save(log);
+    }
+
+    /**
+     * 삭제 로그 저장
+     */
+    private void saveDeleteLog(Long adminId, String tableName, Long targetId, String reason) {
+        DeleteLog log = DeleteLog.builder()
+                .adminId(adminId)
+                .deletedTable(tableName)
+                .deletedId(targetId)
+                .deletedAt(LocalDateTime.now())
+                .reason(reason)
+                .build();
+        
+        deleteLogRepository.save(log);
     }
 }
