@@ -237,7 +237,7 @@ public class AdminInquiryService {
         
         // 7. 로그 기록
         saveEditLog(admin.getId(), EditLog.ActionType.INSERT, "SUGGESTION_REPLIES", reply.getId(), 
-                   "CONTENT", repliedContent, "문의 답변 등록: 문의 ID " + inquiryId);
+                   "CONTENT","", repliedContent, "문의 답변 등록: 문의 ID " + inquiryId);
         
         // 8. 응답 생성
         ReplyInquiryResponseDto.ReplyInfoDto replyInfo = ReplyInquiryResponseDto.ReplyInfoDto.builder()
@@ -255,7 +255,7 @@ public class AdminInquiryService {
      * 수정 로그 저장
      */
     private void saveEditLog(Long adminId, EditLog.ActionType action, String tableName, 
-                            Long targetId, String column, String value, String description) {
+                            Long targetId, String column, String beforeValue, String afterValue, String description) {
         EditLog log = EditLog.builder()
                 .editorType(EditLog.EditorType.ADMIN)
                 .editorId(adminId)
@@ -263,7 +263,8 @@ public class AdminInquiryService {
                 .editedTable(tableName)
                 .editedId(targetId)
                 .editedColumn(column)
-                .afterValue(value)
+                .beforeValue(beforeValue)
+                .afterValue(afterValue)
                 .editedAt(LocalDateTime.now())
                 .description(description)
                 .build();

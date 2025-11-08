@@ -34,6 +34,9 @@ public class EditLog {
     @Column(name = "edited_column", length = 128)
     private String editedColumn;
 
+    @Column(name = "before_value") // <-- 이 부분을 추가하세요
+    private String beforeValue;
+
     @Column(name = "after_value", length = 255)
     private String afterValue;
 

@@ -165,7 +165,7 @@ public class AdminExerciseService {
 
         // 7. 로그 기록
         saveEditLog(admin.getId(), EditLog.ActionType.INSERT, "EXERCISES", savedExercise.getId(), 
-                    "NAME", savedExercise.getName(), "신규 운동 추가: " + savedExercise.getName());
+                    "NAME","", savedExercise.getName(), "신규 운동 추가: " + savedExercise.getName());
 
         // 8. 응답 생성
         return CreateExerciseResponseDto.builder()
@@ -224,35 +224,53 @@ public class AdminExerciseService {
 
         // 5. category 수정
         if (dto.getCategory() != null && !dto.getCategory().isEmpty()) {
-            try {
-                Exercise.ExerciseCategory category = convertKoreanToCategory(dto.getCategory());
-                exercise.setCategory(category);
+        try {
+            Exercise.ExerciseCategory newCategory = convertKoreanToCategory(dto.getCategory());
+            String oldCategoryStr = convertCategoryToKorean(exercise.getCategory()); // <-- 수정 전 값
+            String newCategoryStr = dto.getCategory();
+
+            // 실제 값이 변경되었는지 확인
+            if (!newCategory.equals(exercise.getCategory())) {
+                exercise.setCategory(newCategory);
                 hasChanges = true;
                 // 로그 기록
-                saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId, 
-                           "CATEGORY", dto.getCategory(), "운동 카테고리 수정");
-            } catch (IllegalArgumentException e) {
-                throw new RuntimeException("유효하지 않은 카테고리입니다. '서서', '앉아서', '누워서' 중 하나를 입력하세요.");
+                saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId,
+                           "CATEGORY", oldCategoryStr, newCategoryStr, "운동 카테고리 수정"); // <-- beforeValue 추가
             }
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("유효하지 않은 카테고리입니다. '서서', '앉아서', '누워서' 중 하나를 입력하세요.");
         }
+    }
 
-        // 6. description 수정
-        if (dto.getDescription() != null && !dto.getDescription().isEmpty()) {
-            exercise.setDescription(dto.getDescription());
+    // 6. description 수정
+    if (dto.getDescription() != null && !dto.getDescription().isEmpty()) {
+        String oldDescription = exercise.getDescription(); // <-- 수정 전 값
+        String newDescription = dto.getDescription();
+
+        // 실제 값이 변경되었는지 확인
+        if (!newDescription.equals(oldDescription)) {
+            exercise.setDescription(newDescription);
             hasChanges = true;
             // 로그 기록
-            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId, 
-                       "DESCRIPTION", dto.getDescription(), "운동 설명 수정");
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId,
+                       "DESCRIPTION", oldDescription, newDescription, "운동 설명 수정"); // <-- beforeValue 추가
         }
+    }
 
-        // 7. price_mileage 수정
-        if (dto.getPrice_mileage() != null) {
-            exercise.setPriceMileage(dto.getPrice_mileage());
+    // 7. price_mileage 수정
+    if (dto.getPrice_mileage() != null) {
+        Integer oldPrice = exercise.getPriceMileage(); // <-- 수정 전 값
+        Integer newPrice = dto.getPrice_mileage();
+
+        // 실제 값이 변경되었는지 확인
+        if (!newPrice.equals(oldPrice)) {
+            exercise.setPriceMileage(newPrice);
             hasChanges = true;
             // 로그 기록
-            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId, 
-                       "PRICE_MILEAGE", String.valueOf(dto.getPrice_mileage()), "운동 가격 수정");
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "EXERCISES", exerciseId,
+                       "PRICE_MILEAGE", String.valueOf(oldPrice), String.valueOf(newPrice), "운동 가격 수정"); // <-- beforeValue 추가
         }
+    }
 
         // 8. 변경사항이 없으면 에러
         if (!hasChanges) {
@@ -342,21 +360,22 @@ public class AdminExerciseService {
      * 수정 로그 저장
      */
     private void saveEditLog(Long adminId, EditLog.ActionType action, String tableName, 
-                            Long targetId, String column, String value, String description) {
-        EditLog log = EditLog.builder()
-                .editorType(EditLog.EditorType.ADMIN)
-                .editorId(adminId)
-                .action(action)
-                .editedTable(tableName)
-                .editedId(targetId)
-                .editedColumn(column)
-                .afterValue(value)
-                .editedAt(LocalDateTime.now())
-                .description(description)
-                .build();
-        
-        editLogRepository.save(log);
-    }
+                        Long targetId, String column, String beforeValue, String afterValue, String description) {
+    EditLog log = EditLog.builder()
+            .editorType(EditLog.EditorType.ADMIN)
+            .editorId(adminId)
+            .action(action)
+            .editedTable(tableName)
+            .editedId(targetId)
+            .editedColumn(column)
+            .beforeValue(beforeValue) // <-- 이 부분 추가
+            .afterValue(afterValue)   // (파라미터 이름을 value -> afterValue로 명확히 변경)
+            .editedAt(LocalDateTime.now())
+            .description(description)
+            .build();
+
+    editLogRepository.save(log);
+}
 
     /**
      * 삭제 로그 저장

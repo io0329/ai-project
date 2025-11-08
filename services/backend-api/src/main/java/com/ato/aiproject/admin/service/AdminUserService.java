@@ -82,7 +82,7 @@ public class AdminUserService {
         
         // 5. 로그 기록
         saveEditLog(admin.getId(), EditLog.ActionType.INSERT, "USERS", savedUser.getId(), 
-                   "LOGIN_ID", savedUser.getLoginId(), "신규 사용자 추가: " + savedUser.getLoginId());
+                   "LOGIN_ID","", savedUser.getLoginId(), "신규 사용자 추가: " + savedUser.getLoginId());
         
         // 6. 응답 DTO 생성
         return NewUserInfoDto.builder()
@@ -179,34 +179,57 @@ public class AdminUserService {
         // 2. 사용자 조회
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다"));
-        
+
+        boolean hasChanges = false;
         // 3. 닉네임 수정 (Optional)
         if (dto.getNickname() != null && !dto.getNickname().trim().isEmpty()) {
-            user.setNickname(dto.getNickname());
-            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "USERS", userId, 
-                       "NICKNAME", dto.getNickname(), "사용자 닉네임 수정");
+        String oldNickname = user.getNickname(); // <-- 1. 수정 전 값 확보
+        String newNickname = dto.getNickname().trim();
+
+        if (!newNickname.equals(oldNickname)) {
+            user.setNickname(newNickname); // <-- 2. 실제 값 변경
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "USERS", userId,
+                       "NICKNAME", oldNickname, newNickname, "사용자 닉네임 수정"); // <-- 3. beforeValue 전달
+            hasChanges = true;
         }
+    }
         
         // 4. 역할/정지 상태 수정
-        if (dto.getRole() != null) {
-            // role: true=사용(1), false=정지(0)
-            user.setRole(dto.getRole() ? 1 : 0);
-            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "USERS", userId, 
-                       "ROLE", dto.getRole() ? "사용" : "정지", "사용자 상태 수정");
+    if (dto.getRole() != null) {
+        Integer oldRole = user.getRole(); // <-- 1. 수정 전 값 확보 (1 또는 0)
+        Integer newRole = dto.getRole() ? 1 : 0;
+
+        if (!newRole.equals(oldRole)) {
+            user.setRole(newRole); // <-- 2. 실제 값 변경
+            String oldRoleStr = oldRole == 1 ? "사용" : "정지";
+            String newRoleStr = newRole == 1 ? "사용" : "정지";
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "USERS", userId,
+                       "ROLE", oldRoleStr, newRoleStr, "사용자 상태 수정"); // <-- 3. beforeValue 전달
+            hasChanges = true;
+        }
         }
         
         // 5. 마일리지 잔액 수정 (Optional)
         if (dto.getBalance_mileage() != null) {
-            if (dto.getBalance_mileage() < 0) {
-                throw new RuntimeException("마일리지는 0 이상이어야 합니다");
-            }
-            user.setBalanceMileage(dto.getBalance_mileage());
-            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "USERS", userId, 
-                       "BALANCE_MILEAGE", String.valueOf(dto.getBalance_mileage()), "사용자 마일리지 수정");
+        Integer oldBalance = user.getBalanceMileage(); // <-- 1. 수정 전 값 확보
+        Integer newBalance = dto.getBalance_mileage();
+
+        if (newBalance < 0) {
+            throw new RuntimeException("마일리지는 0 이상이어야 합니다");
+        }
+
+        if (!newBalance.equals(oldBalance)) {
+            user.setBalanceMileage(newBalance); // <-- 2. 실제 값 변경
+            saveEditLog(admin.getId(), EditLog.ActionType.UPDATE, "USERS", userId,
+                       "BALANCE_MILEAGE", String.valueOf(oldBalance), String.valueOf(newBalance), "사용자 마일리지 수정"); // <-- 3. beforeValue 전달
+            hasChanges = true;
+        }
         }
         
         // 6. 변경사항 저장
+        if (hasChanges) {
         userRepository.save(user);
+    }
         
         // 7. 응답 DTO 생성
         return AdminUpdateUserResponseDto.builder()
@@ -246,7 +269,7 @@ public class AdminUserService {
      * 수정 로그 저장
      */
     private void saveEditLog(Long adminId, EditLog.ActionType action, String tableName, 
-                            Long targetId, String column, String value, String description) {
+                            Long targetId, String column, String beforeValue, String afterValue, String description) {
         EditLog log = EditLog.builder()
                 .editorType(EditLog.EditorType.ADMIN)
                 .editorId(adminId)
@@ -254,7 +277,8 @@ public class AdminUserService {
                 .editedTable(tableName)
                 .editedId(targetId)
                 .editedColumn(column)
-                .afterValue(value)
+                .beforeValue(beforeValue)
+                .afterValue(afterValue)
                 .editedAt(LocalDateTime.now())
                 .description(description)
                 .build();
