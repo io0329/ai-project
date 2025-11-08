@@ -5,10 +5,12 @@ import com.ato.aiproject.admin.dto.AdminInquiryDetailDto;
 import com.ato.aiproject.admin.dto.AdminInquiryItemDto;
 import com.ato.aiproject.admin.dto.ReplyInquiryResponseDto;
 import com.ato.aiproject.core.entity.Admin;
+import com.ato.aiproject.core.entity.EditLog;
 import com.ato.aiproject.core.entity.Suggestion;
 import com.ato.aiproject.core.entity.SuggestionReply;
 import com.ato.aiproject.core.jwt.JwtUtil;
 import com.ato.aiproject.core.repository.AdminRepository;
+import com.ato.aiproject.core.repository.EditLogRepository;
 import com.ato.aiproject.core.repository.SuggestionReplyRepository;
 import com.ato.aiproject.core.repository.SuggestionRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +33,7 @@ public class AdminInquiryService {
     private final SuggestionRepository suggestionRepository;
     private final SuggestionReplyRepository suggestionReplyRepository;
     private final AdminRepository adminRepository;
+    private final EditLogRepository editLogRepository;
     private final JwtUtil jwtUtil;
     
     private static final int PAGE_SIZE = 10;
@@ -231,7 +235,11 @@ public class AdminInquiryService {
         // 6. 저장
         suggestionReplyRepository.save(reply);
         
-        // 7. 응답 생성
+        // 7. 로그 기록
+        saveEditLog(admin.getId(), EditLog.ActionType.INSERT, "SUGGESTION_REPLIES", reply.getId(), 
+                   "CONTENT", repliedContent, "문의 답변 등록: 문의 ID " + inquiryId);
+        
+        // 8. 응답 생성
         ReplyInquiryResponseDto.ReplyInfoDto replyInfo = ReplyInquiryResponseDto.ReplyInfoDto.builder()
                 .inquiry_id(inquiryId)
                 .admin_name(admin.getName())
@@ -241,5 +249,25 @@ public class AdminInquiryService {
         return ReplyInquiryResponseDto.builder()
                 .reply_info(replyInfo)
                 .build();
+    }
+
+    /**
+     * 수정 로그 저장
+     */
+    private void saveEditLog(Long adminId, EditLog.ActionType action, String tableName, 
+                            Long targetId, String column, String value, String description) {
+        EditLog log = EditLog.builder()
+                .editorType(EditLog.EditorType.ADMIN)
+                .editorId(adminId)
+                .action(action)
+                .editedTable(tableName)
+                .editedId(targetId)
+                .editedColumn(column)
+                .afterValue(value)
+                .editedAt(LocalDateTime.now())
+                .description(description)
+                .build();
+        
+        editLogRepository.save(log);
     }
 }

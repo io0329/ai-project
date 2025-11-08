@@ -167,6 +167,7 @@ public class MileageService {
         // 5. DTO 변환
         List<MileageShopItemDto> shopItems = availableExercises.stream()
                 .map(exercise -> MileageShopItemDto.builder()
+                        .user_exercise_id(exercise.getId())
                         .category(convertCategoryToKorean(exercise.getCategory()))
                         .exercise(exercise.getName())
                         .amount(exercise.getPriceMileage())
