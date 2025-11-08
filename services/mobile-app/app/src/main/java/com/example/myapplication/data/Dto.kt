@@ -319,11 +319,14 @@ data class Challenge(
     @SerializedName("reward_mileage")
     val rewardMileage: Int,
     @SerializedName("status")
-    val status: String
+    val status: String  // COMPLETED, IN_PROGRESS
 ) {
+    // ✅ 완료 여부 계산 프로퍼티
     val isCompleted: Boolean
         get() = status == "COMPLETED"
 }
+
+
 
 // ==================== 문의사항 ====================
 

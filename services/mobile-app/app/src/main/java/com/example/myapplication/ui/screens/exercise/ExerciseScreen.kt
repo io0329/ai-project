@@ -125,6 +125,11 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                 isLoading = false
             } catch (e: retrofit2.HttpException) {
                 Log.e("ExerciseList", "❌ HTTP 에러: ${e.code()}", e)
+
+                // ✅ 에러 응답 본문 출력 (중요!)
+                val errorBody = e.response()?.errorBody()?.string()
+                Log.e("ExerciseList", "📄 에러 본문: $errorBody")
+
                 isLoading = false
 
                 if (e.code() == 403 || e.code() == 401) {
@@ -132,6 +137,7 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                     exerciseList = RetrofitClient.createMockExerciseList().exercises
                 } else {
                     errorMessage = when (e.code()) {
+                        400 -> "잘못된 요청입니다. ($errorBody)"  // ✅ 에러 본문 표시
                         404 -> "서버를 찾을 수 없습니다."
                         500 -> "서버 오류가 발생했습니다."
                         else -> "네트워크 오류 (${e.code()})"

@@ -292,7 +292,10 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
 @Composable
 fun ChallengeItem(challenge: Challenge) {
     val progressPercentage = (challenge.currentValue.toFloat() / challenge.targetValue.toFloat()).coerceIn(0f, 1f)
-    val canClaim = challenge.currentValue >= challenge.targetValue && !challenge.isCompleted
+
+    // ✅ status를 기반으로 완료 여부 및 보상 수령 가능 여부 판단
+    val isCompleted = challenge.status == "COMPLETED"
+    val canClaim = challenge.currentValue >= challenge.targetValue && challenge.status == "IN_PROGRESS"
 
     Row(
         modifier = Modifier
@@ -312,21 +315,67 @@ fun ChallengeItem(challenge: Challenge) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // ✅ 상태에 따른 아이콘
             Text(
-                if (challenge.isCompleted) "✅" else if (canClaim) "🎁" else "⬜",
+                when {
+                    isCompleted -> "✅"
+                    canClaim -> "🎁"
+                    else -> "⬜"
+                },
                 fontSize = 24.sp
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    challenge.questTitle,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (challenge.isCompleted) Color.Gray else Color.Black
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        challenge.questTitle,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCompleted) Color.Gray else Color.Black
+                    )
 
-                if (!challenge.isCompleted) {
+                    // ✅ 퀘스트 타입 뱃지
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = when (challenge.questType) {
+                                "LOGIN" -> PrimaryBlue.copy(alpha = 0.15f)
+                                "REPS" -> AccentOrange.copy(alpha = 0.15f)
+                                "CATEGORY" -> AccentGreen.copy(alpha = 0.15f)
+                                "ACCURACY" -> PrimaryPurple.copy(alpha = 0.15f)
+                                else -> Color.Gray.copy(alpha = 0.15f)
+                            }
+                        ),
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            when (challenge.questType) {
+                                "LOGIN" -> "로그인"
+                                "REPS" -> "횟수"
+                                "CATEGORY" -> "카테고리"
+                                "ACCURACY" -> "정확도"
+                                else -> challenge.questType
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = when (challenge.questType) {
+                                "LOGIN" -> PrimaryBlue
+                                "REPS" -> AccentOrange
+                                "CATEGORY" -> AccentGreen
+                                "ACCURACY" -> PrimaryPurple
+                                else -> Color.Gray
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                if (!isCompleted) {
                     Spacer(modifier = Modifier.height(6.dp))
+
+                    // 진행 바
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -341,6 +390,7 @@ fun ChallengeItem(challenge: Challenge) {
                                 .background(if (canClaim) AccentGreen else PrimaryBlue)
                         )
                     }
+
                     Text(
                         "${challenge.currentValue}/${challenge.targetValue}",
                         fontSize = 10.sp,
@@ -350,16 +400,26 @@ fun ChallengeItem(challenge: Challenge) {
                 }
             }
         }
-
-        if (challenge.isCompleted) {
+        // 보상 표시
+        if (isCompleted) {
             Text("완료", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
         } else {
-            Text(
-                "+${challenge.rewardMileage}P",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (canClaim) AccentGreen else Color.Gray
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "+${challenge.rewardMileage}P",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (canClaim) AccentGreen else Color.Gray
+                )
+                if (canClaim) {
+                    Text(
+                        "수령가능",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentGreen
+                    )
+                }
+            }
         }
     }
 }

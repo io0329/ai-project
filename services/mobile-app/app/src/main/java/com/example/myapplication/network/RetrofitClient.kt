@@ -1,4 +1,5 @@
 package com.example.myapplication.network
+
 import com.example.myapplication.data.*
 import android.util.Log
 import okhttp3.OkHttpClient
@@ -307,7 +308,8 @@ object RetrofitClient {
         )
     }
 
-    // 챌린지 목록 Mock (challenges 직접)
+// RetrofitClient.kt 의 createMockChallenges 함수 수정
+
     fun createMockChallenges(): ChallengesResponse {
         return ChallengesResponse(
             success = true,
@@ -315,19 +317,19 @@ object RetrofitClient {
             message = "오늘의 챌린지 조회 성공",
             challenges = listOf(
                 Challenge(
-                    questTitle = "앱 접속하기",
+                    questTitle = "오늘의 첫 로그인",
                     questType = "LOGIN",
                     targetValue = 1,
                     currentValue = 1,
-                    rewardMileage = 10,
+                    rewardMileage = 50,
                     status = "COMPLETED"
                 ),
                 Challenge(
-                    questTitle = "운동 2회 완료",
+                    questTitle = "스쿼트 30회 하기",
                     questType = "REPS",
-                    targetValue = 2,
-                    currentValue = 0,
-                    rewardMileage = 30,
+                    targetValue = 30,
+                    currentValue = 15,
+                    rewardMileage = 100,
                     status = "IN_PROGRESS"
                 ),
                 Challenge(
@@ -335,15 +337,15 @@ object RetrofitClient {
                     questType = "CATEGORY",
                     targetValue = 1,
                     currentValue = 0,
-                    rewardMileage = 20,
+                    rewardMileage = 75,
                     status = "IN_PROGRESS"
                 ),
                 Challenge(
-                    questTitle = "정확도 85% 이상",
+                    questTitle = "정확도 85% 이상 달성",
                     questType = "ACCURACY",
                     targetValue = 85,
                     currentValue = 0,
-                    rewardMileage = 50,
+                    rewardMileage = 120,
                     status = "IN_PROGRESS"
                 )
             )
