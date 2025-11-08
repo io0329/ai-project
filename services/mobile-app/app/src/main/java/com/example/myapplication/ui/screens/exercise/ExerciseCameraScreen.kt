@@ -220,12 +220,14 @@ fun ExerciseCameraScreen(
                 .background(Color(0xFF111111))
         ) {
             when (exerciseType) {
-                "test" -> TestPanel( // ⬅️ "test" 모드 (피드백/카운트)
+                // ⬇️ [수정됨] "test"와 "교정" 모드를 CorrectPanel로 통합
+                "test", "교정" -> CorrectPanel(
+                    exerciseName = exerciseName,
                     repCount = repCount,
                     accuracy = accuracy,
                     feedbackList = feedbackList
                 )
-                "교정" -> CorrectPanel(exerciseName) // ⬅️ "교정" 모드 (예시 이미지)
+
                 "기록" -> RecordPanel()             // ⬅️ "기록" 모드
                 "경쟁" -> CompetitionPanel()           // ⬅️ "경쟁" 모드
                 else -> {
@@ -239,84 +241,43 @@ fun ExerciseCameraScreen(
 }
 
 // -------------------------------------------------
-// ⬇️ [수정됨] "test" 패널에 TTS 로직 추가
+// ⬇️ [삭제됨] TestPanel Composable 함수가 여기서 삭제되었습니다.
+// -------------------------------------------------
+
+
+// -------------------------------------------------
+// ⬇️ "교정" 패널 (피드백 + 이미지)
 // -------------------------------------------------
 @Composable
-fun TestPanel(
+fun CorrectPanel(
+    exerciseName: String,
+    // 1. 피드백/카운트 파라미터 추가
     repCount: Int,
     accuracy: Float,
-    feedbackList: List<String>
+    feedbackList: List<String>,
+    intervalMs: Long = 300L
 ) {
-    // ⭐️ 2. TTSManager 초기화
+    // 2. TTS 로직 (TestPanel에서 가져옴)
     val context = LocalContext.current
     val ttsManager = remember { TTSManager(context) }
-
-    // ⭐️ 3. 마지막 피드백 기억 (중복 음성 방지)
     var lastSpokenFeedback by remember { mutableStateOf("") }
 
-    // ⭐️ 4. 화면이 사라질 때 TTS 종료 (메모리 누수 방지)
     DisposableEffect(Unit) {
         onDispose {
             ttsManager.shutdown()
         }
     }
 
-    // ⭐️ 5. 피드백 리스트가 변경될 때마다 TTS 실행
     LaunchedEffect(feedbackList) {
         val feedbackToSpeak = feedbackList.joinToString(". ")
-
-        // "완벽한 자세"가 아니고, 이전에 말한 피드백과 다를 때만 음성 출력
         if (feedbackToSpeak.isNotEmpty() && feedbackToSpeak != "완벽한 자세입니다!" && feedbackToSpeak != lastSpokenFeedback) {
             ttsManager.speak(feedbackToSpeak)
-            lastSpokenFeedback = feedbackToSpeak // 마지막으로 말한 내용 기억
+            lastSpokenFeedback = feedbackToSpeak
         }
     }
 
-    // --- UI 부분 (기존과 동일) ---
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Text(
-            text = "COUNT: $repCount",
-            color = Color.White,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        val accuracyPercent = (accuracy * 100).toInt()
-        Text(
-            text = "정확도: $accuracyPercent%",
-            color = if (accuracyPercent >= 80) Color.Green else if (accuracyPercent >= 50) Color.Yellow else Color.Red,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 16.dp)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        feedbackList.forEach { feedback ->
-            Text(
-                text = feedback,
-                color = Color.Red,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-    }
-}
-
-/**
- * 모드 2: "교정" - 예시 이미지 슬라이드쇼
- */
-@Composable
-fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
-    val context = LocalContext.current
+    // 3. 기존 이미지 로드 로직 (그대로 사용)
     val assetManager = context.assets
-
     val guide_path = "exercises/guides/$exerciseName"
 
     val imageFiles = remember(guide_path) {
@@ -355,12 +316,47 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
         }
     }
 
-    Box(
+    // 4. UI 레이아웃 수정 (Column + Scroll)
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
-        contentAlignment = Alignment.Center
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()), // 스크롤 가능하도록
+        horizontalAlignment = Alignment.CenterHorizontally // 중앙 정렬
     ) {
+        // 4a. 피드백 UI (TestPanel에서 가져옴)
+        Text(
+            text = "COUNT: $repCount",
+            color = Color.White,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        val accuracyPercent = (accuracy * 100).toInt()
+        Text(
+            text = "정확도: $accuracyPercent%",
+            color = if (accuracyPercent >= 80) Color.Green else if (accuracyPercent >= 50) Color.Yellow else Color.Red,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 16.dp)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 피드백 리스트 (가장 중요한 피드백만 표시하거나, 스크롤 영역에 모두 표시)
+        feedbackList.forEach { feedback ->
+            Text(
+                text = feedback,
+                color = Color.Red,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp)) // 피드백과 이미지 사이 간격
+
+        // 4b. 기존 이미지 UI
         if (currentImage != null) {
             Image(
                 bitmap = currentImage,
@@ -368,13 +364,14 @@ fun CorrectPanel(exerciseName: String, intervalMs: Long = 300L ) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16 / 9f)
+                    .aspectRatio(16 / 9f) // 가로세로 비율 유지
             )
         } else {
             Text("가이드 이미지를 불러올 수 없습니다.", color = Color.White)
         }
     }
 }
+
 
 /**
  * 모드 3: "기록" (임시 텍스트)
@@ -386,7 +383,6 @@ fun RecordPanel() {
         Text("• (TODO) 포즈 검출 및 영상 녹화", color = Color.Red)
     }
 }
-
 /**
  * 모드 4: "경쟁" (임시 텍스트)
  */
