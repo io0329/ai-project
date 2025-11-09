@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.myapplication.ui.screens.exercise.PoseFeedback
 import com.example.myapplication.utils.TTSManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -42,9 +43,7 @@ private const val ASSET_ROOT = "exercises/guides/"
 @Composable
 fun CorrectPanel(
     exerciseName: String,
-    repCount: Int,
-    accuracy: Float,
-    feedbackList: List<String>,
+    feedback: PoseFeedback,
     intervalMs: Long = DEFAULT_INTERVAL_MS
 ) {
     val context = LocalContext.current
@@ -58,8 +57,8 @@ fun CorrectPanel(
         onDispose { ttsManager.shutdown() }
     }
 
-    LaunchedEffect(feedbackList) {
-        val sentence = normalizeFeedback(feedbackList)
+    LaunchedEffect(feedback.feedbackList) {
+        val sentence = normalizeFeedback(feedback.feedbackList)
         if (sentence.isNotEmpty() && sentence != "완벽한 자세입니다!" && sentence != lastSpoken) {
             ttsManager.speak(sentence)
             lastSpoken = sentence
@@ -100,14 +99,14 @@ fun CorrectPanel(
     ) {
         // 카운트
         Text(
-            text = "COUNT: $repCount",
+            text = "COUNT: ${feedback.repCount}",
             color = Color.White,
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold
         )
 
         // 정확도
-        val accuracyPercent = (accuracy * 100).toInt().coerceIn(0, 100)
+        val accuracyPercent = (feedback.accuracy * 100).toInt().coerceIn(0, 100)
         Text(
             text = "정확도: $accuracyPercent%",
             color = when {
@@ -123,10 +122,10 @@ fun CorrectPanel(
         Spacer(Modifier.height(16.dp))
 
         // 피드백
-        if (feedbackList.isEmpty()) {
+        if (feedback.feedbackList.isEmpty()) {
             Text("피드백 없음", color = Color.Gray, fontSize = 16.sp)
         } else {
-            feedbackList.forEach { fb ->
+            feedback.feedbackList.forEach { fb ->
                 Text(
                     text = fb,
                     color = Color(0xFFF44336),
