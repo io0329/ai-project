@@ -1,6 +1,5 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
-import android.Manifest
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -26,36 +25,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.analysis.CameraAnalyzer
 import com.example.myapplication.analysis.counting.RepCounterFactory
 import com.example.myapplication.analysis.feedback.PoseClassifier
 import com.example.myapplication.ui.screens.exercise.PoseFeedback
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 // ===============================
 // 권한 게이트 (카메라 권한 요청)
 // ===============================
-@OptIn(ExperimentalPermissionsApi::class)
-@Composable
-fun PermissionGate(
-    permission: String = Manifest.permission.CAMERA,
-    content: @Composable () -> Unit
-) {
-    val permissionState = rememberPermissionState(permission)
 
-    LaunchedEffect(Unit) {
-        if (!permissionState.status.isGranted) {
-            permissionState.launchPermissionRequest()
-        }
-    }
-
-    if (permissionState.status.isGranted) {
-        content()
-    }
+interface CameraHandle {
+    fun start()
+    fun stopRecording()
+    fun release()
 }
 
 // ===============================
@@ -69,133 +53,94 @@ fun PermissionGate(
 fun CameraSurface(
     exerciseName: String,
     shouldRecord: Boolean = true,
-    onResult: (PoseFeedback, Boolean, String?) -> Unit
+    onResult: (PoseFeedback, Boolean, String?) -> Unit,
+    onProvideHandle: (CameraHandle) -> Unit, // ← 추가
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val previewView = remember { PreviewView(context) }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
 
-    // --- 분석용 단일 스레드 (컨텍스트 스위칭 최소화) ---
-    val analysisExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var recording by remember { mutableStateOf<Recording?>(null) }
 
-    // --- (선택) 타겟 해상도: 팀 합의 전이므로 사용 안 함 (필요 시 주석 해제)
-    val targetResolution = remember { android.util.Size(480, 640) }
-
-    // --- RepCounter / PoseClassifier / CameraAnalyzer (외부 구현 사용)
+// --- 분석기 준비 ---
     val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
     val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
     val onResultRef by rememberUpdatedState(onResult)
     val cameraAnalyzer = remember(context, repCounter, poseClassifier) {
-        CameraAnalyzer(
-            context = context,
-            repCounter = repCounter,
-            poseClassifier = poseClassifier,
-            onPoseAnalyzed = { pose, count, result ->
-                val feedback = PoseFeedback(
-                    repCount = count,
-                    feedbackList = result.feedbackMessages,
-                    accuracy = result.accuracy
-                )
-                onResultRef(feedback, false, null) // 최신 콜백으로 위임
-            }
-        )
+        CameraAnalyzer(context, repCounter, poseClassifier) { _, count, result ->
+            val feedback = PoseFeedback(count, result.feedbackMessages, result.accuracy)
+            onResultRef(feedback, false, null)
+        }
     }
 
-    // --- ImageAnalysis: AndroidView 바깥에서 생성/remember ---
+// --- ImageAnalysis 준비 ---
     val imageAnalysis = remember(cameraAnalyzer) {
         ImageAnalysis.Builder()
-            // .setTargetResolution(targetResolution)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build().also { ia ->
-                ia.setAnalyzer(analysisExecutor, cameraAnalyzer)
-            }
+            .build().apply { setAnalyzer(analysisExecutor, cameraAnalyzer) }
     }
 
-
-    // --- Video API: shouldRecord 가 true 일 때만 구성 ---
+// --- VideoCapture 구성 ---
     val recorder = remember(shouldRecord) {
-        if (shouldRecord) {
+        if (shouldRecord)
             Recorder.Builder()
-                .setQualitySelector(
-                    QualitySelector.from(
-                        Quality.FHD,
-                        FallbackStrategy.lowerQualityThan(Quality.FHD)
-                    )
-                )
+                .setQualitySelector(QualitySelector.from(Quality.FHD,
+                    FallbackStrategy.lowerQualityThan(Quality.FHD)))
                 .build()
-        } else null
+        else null
     }
     val videoCapture = remember(shouldRecord, recorder) {
         if (shouldRecord && recorder != null) VideoCapture.withOutput(recorder) else null
     }
-    var activeRecording by remember { mutableStateOf<Recording?>(null) }
 
-    // --- 정리(해제) ---
-    DisposableEffect(Unit) {
-        onDispose {
-            try {
-                activeRecording?.stop(); activeRecording = null
-            } catch (_: Exception) {
-            }
-            try {
-                analysisExecutor.shutdown()
-            } catch (_: Exception) {
-            }
-        }
-    }
+// --- handle 구현 ---
+    val handle = remember {
+        object : CameraHandle {
+            override fun start() {
+                val ctx = context
+                val provider = cameraProvider ?: cameraProviderFuture.get().also { cameraProvider = it }
 
-    // --- PreviewView 는 AndroidView 내부에서 생성 ---
-    AndroidView(
-        modifier = Modifier,
-        factory = { ctx ->
-            val previewView = PreviewView(ctx)
-
-            cameraProviderFuture.addListener({
-                val cameraProvider = cameraProviderFuture.get()
-                val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
-
-                // 1) Preview
                 val preview = Preview.Builder().build().apply {
-                    setSurfaceProvider(previewView.surfaceProvider)
+                    setSurfaceProvider(previewView.surfaceProvider) // previewView는 상위 remember 필요
                 }
+                val selector = CameraSelector.DEFAULT_FRONT_CAMERA
 
-                // 2) 바인드할 UseCase 목록을 조건적으로 구성
                 val useCases = mutableListOf<UseCase>(preview, imageAnalysis)
                 videoCapture?.let { useCases.add(it) }
 
-                try {
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        cameraSelector,
-                        *useCases.toTypedArray()
-                    )
+                provider.unbindAll()
+                provider.bindToLifecycle(lifecycleOwner, selector, *useCases.toTypedArray())
 
-                    // 3) shouldRecord 가 true 이고, videoCapture 가 있을 때만 녹화 시작
-                    if (shouldRecord && activeRecording == null && videoCapture != null) {
-                        val (outFile, opts) = MediaRepository.prepareCameraXFileOutput(
-                            context = ctx,
-                            exerciseName = exerciseName,
-                        )
-
-                        activeRecording = videoCapture.output
-                            .prepareRecording(ctx, opts)
-                            // .withAudioEnabled() // 마이크 사용 시
-                            .start(ContextCompat.getMainExecutor(ctx)) { ev ->
-                                if (ev is VideoRecordEvent.Finalize) {
-                                    // 필요시 outFile 로깅/콜백
-                                    activeRecording = null
-                                }
-                            }
-                    }
-                } catch (e: Exception) {
-                    val emptyFeedback = PoseFeedback()
-                    onResult(emptyFeedback, true, "Camera bind failed: ${e.message}")
+                if (shouldRecord && recording == null && videoCapture != null) {
+                    val (outFile, opts) = MediaRepository.prepareCameraXFileOutput(ctx, exerciseName)
+                    recording = videoCapture.output
+                        .prepareRecording(ctx, opts)
+                        .start(ContextCompat.getMainExecutor(ctx)) { ev ->
+                            if (ev is VideoRecordEvent.Finalize) recording = null
+                        }
                 }
-            }, ContextCompat.getMainExecutor(ctx))
-
-            previewView
+            }
+            override fun stopRecording() {
+                recording?.stop(); recording = null
+            }
+            override fun release() {
+                stopRecording()
+                cameraProvider?.unbindAll()
+                analysisExecutor.shutdown()
+            }
         }
+    }
+    LaunchedEffect(Unit) { onProvideHandle(handle); handle.start() } // 자동 시작
+    DisposableEffect(Unit) { onDispose { handle.release() } }        // 자동 종료
+
+
+
+    AndroidView(
+        modifier = Modifier,
+        factory = { previewView }
     )
 }
 
