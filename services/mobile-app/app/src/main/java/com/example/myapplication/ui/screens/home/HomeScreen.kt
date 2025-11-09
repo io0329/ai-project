@@ -21,6 +21,45 @@ import com.example.myapplication.navigation.HomeScreen
 import kotlinx.coroutines.launch
 import com.example.myapplication.ui.theme.*
 
+// ✅ Mock 챌린지 데이터
+private fun getMockChallenges(): List<Challenge> {
+    return listOf(
+        Challenge(
+            questTitle = "오늘의 첫 운동하기",
+            questType = "DAILY",
+            targetValue = 1,
+            currentValue = 0,
+            rewardMileage = 50,
+            status = "IN_PROGRESS"
+        ),
+
+        Challenge(
+            questTitle = "운동 20회 완료하기",
+            questType = "REPS",
+            targetValue = 20,
+            currentValue = 0,
+            rewardMileage = 200,
+            status = "IN_PROGRESS"
+        ),
+        Challenge(
+            questTitle = "정확도 80% 이상 3회 달성",
+            questType = "ACCURACY",
+            targetValue = 3,
+            currentValue = 0,
+            rewardMileage = 300,
+            status = "IN_PROGRESS"
+        ),
+        Challenge(
+            questTitle = "운동 시간 5분 이상 달성",
+            questType = "CATEGORY",
+            targetValue = 5,
+            currentValue = 0,
+            rewardMileage = 150,
+            status = "IN_PROGRESS"
+        ),
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTab(onTabSelected: (Int) -> Unit) {
@@ -33,10 +72,10 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
     var isRefreshing by remember { mutableStateOf(false) }
     var showErrorDialog by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
-    var refreshTrigger by remember { mutableStateOf(0) }  // ✅ 새로고침 트리거
+    var isUsingMockData by remember { mutableStateOf(false) }  // ✅ Mock 데이터 사용 여부
     val scope = rememberCoroutineScope()
 
-    // ✅ 사용자 정보 로드 함수
+    // 사용자 정보 로드 함수
     fun loadUserInfo() {
         scope.launch {
             try {
@@ -65,12 +104,15 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
         }
     }
 
-    // ✅ 챌린지 로드 함수
+    // ✅ 챌린지 로드 함수 (Mock 데이터 지원)
     fun loadChallenges() {
         scope.launch {
             try {
                 val token = RetrofitClient.accessToken
                 if (token.isNullOrEmpty()) {
+                    Log.w("HomeTab", "⚠️ 토큰 없음 - Mock 데이터 사용")
+                    challenges = getMockChallenges()
+                    isUsingMockData = true
                     isChallengesLoading = false
                     return@launch
                 }
@@ -81,28 +123,48 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                 val challengesResponse = RetrofitClient.apiService.getChallenges("Bearer $token")
 
                 if (challengesResponse.success) {
-                    challenges = challengesResponse.challenges
-                    totalEarnedToday = challengesResponse.challenges
-                        .filter { it.isCompleted }
-                        .sumOf { it.rewardMileage }
-                    Log.d("HomeTab", "✅ 챌린지: ${challenges.size}개, 오늘 획득: ${totalEarnedToday}P")
+                    if (challengesResponse.challenges.isEmpty()) {
+                        // ✅ 빈 목록이면 Mock 데이터 사용
+                        Log.w("HomeTab", "⚠️ 챌린지 목록 비어있음 - Mock 데이터 사용")
+                        challenges = getMockChallenges()
+                        isUsingMockData = true
+                    } else {
+                        challenges = challengesResponse.challenges
+                        isUsingMockData = false
+                        totalEarnedToday = challengesResponse.challenges
+                            .filter { it.isCompleted }
+                            .sumOf { it.rewardMileage }
+                        Log.d("HomeTab", "✅ 챌린지: ${challenges.size}개, 오늘 획득: ${totalEarnedToday}P")
 
-                    // ✅ 각 챌린지 상태 로그
-                    challenges.forEach { challenge ->
-                        Log.d("HomeTab", "  - ${challenge.questTitle}: ${challenge.currentValue}/${challenge.targetValue} (${challenge.status})")
+                        // 각 챌린지 상태 로그
+                        challenges.forEach { challenge ->
+                            Log.d("HomeTab", "  - ${challenge.questTitle}: ${challenge.currentValue}/${challenge.targetValue} (${challenge.status})")
+                        }
                     }
                 }
                 isChallengesLoading = false
                 isRefreshing = false
-            } catch (e: Exception) {
+            } catch (e: retrofit2.HttpException) {
+                Log.e("HomeTab", "❌ 챌린지 HTTP 에러: ${e.code()}")
+                if (e.code() in 400..403) {
+                    Log.w("HomeTab", "⚠️ 인증 에러 - Mock 데이터 사용")
+                    challenges = getMockChallenges()
+                    isUsingMockData = true
+                }
                 isChallengesLoading = false
                 isRefreshing = false
-                Log.e("HomeTab", "❌ 챌린지 로드 실패", e)
+            } catch (e: Exception) {
+                Log.e("HomeTab", "❌ 챌린지 로드 실패: ${e.message}")
+                Log.w("HomeTab", "⚠️ 예외 발생 - Mock 데이터 사용")
+                challenges = getMockChallenges()
+                isUsingMockData = true
+                isChallengesLoading = false
+                isRefreshing = false
             }
         }
     }
 
-    // ✅ 전체 새로고침 함수
+    // 전체 새로고침 함수
     fun refreshAll() {
         Log.d("HomeTab", "🔄 전체 새로고침 시작")
         isRefreshing = true
@@ -110,17 +172,10 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
         loadChallenges()
     }
 
-    // ✅ 초기 로드
+    // 초기 로드
     LaunchedEffect(Unit) {
         loadUserInfo()
         loadChallenges()
-    }
-
-    // ✅ refreshTrigger 변경 시 자동 새로고침
-    LaunchedEffect(refreshTrigger) {
-        if (refreshTrigger > 0) {
-            refreshAll()
-        }
     }
 
     LazyColumn(
@@ -217,7 +272,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                                 .padding(16.dp)
                         ) {
                             Text("횟수", fontSize = 12.sp, color = Color.Gray)
-                            Text("45회", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
+                            Text("0회", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
                         }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -227,7 +282,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                                 .padding(16.dp)
                         ) {
                             Text("시간", fontSize = 12.sp, color = Color.Gray)
-                            Text("25분", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
+                            Text("0분", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
                         }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -237,7 +292,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                                 .padding(16.dp)
                         ) {
                             Text("정확도", fontSize = 12.sp, color = Color.Gray)
-                            Text("87%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                            Text("0%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = PrimaryBlue)
                         }
                     }
                 }
@@ -257,13 +312,36 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("📋 오늘의 챌린지", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("📋 오늘의 챌린지", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+                            // ✅ Mock 데이터 표시
+                            if (isUsingMockData) {
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = Color(0xFFFFE082).copy(alpha = 0.3f)
+                                    ),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        "미리보기",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFF57C00),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
 
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (!isChallengesLoading && totalEarnedToday > 0) {
+                            if (!isChallengesLoading && !isUsingMockData && totalEarnedToday > 0) {
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = AccentGreen.copy(alpha = 0.2f)),
                                     shape = RoundedCornerShape(8.dp)
@@ -278,7 +356,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                                 }
                             }
 
-                            // ✅ 새로고침 버튼
+                            // 새로고침 버튼
                             IconButton(
                                 onClick = { refreshAll() },
                                 enabled = !isRefreshing
@@ -295,6 +373,33 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         }
                     }
 
+                    // ✅ Mock 데이터 안내 메시지
+                    if (isUsingMockData) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color(0xFFFFE082).copy(alpha = 0.2f)
+                            ),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("💡", fontSize = 16.sp)
+                                Text(
+                                    "오늘도 운동 화이팅!",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFF57C00)
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     if (isChallengesLoading) {
@@ -304,16 +409,12 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         ) {
                             CircularProgressIndicator()
                         }
-                    } else if (challenges.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(100.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("오늘의 챌린지가 없습니다", color = Color.Gray)
-                        }
                     } else {
                         challenges.forEach { challenge ->
-                            ChallengeItem(challenge = challenge)
+                            ChallengeItem(
+                                challenge = challenge,
+                                isMockData = isUsingMockData  // ✅ Mock 여부 전달
+                            )
                             if (challenge != challenges.last()) {
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
@@ -340,7 +441,10 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
 }
 
 @Composable
-fun ChallengeItem(challenge: Challenge) {
+fun ChallengeItem(
+    challenge: Challenge,
+    isMockData: Boolean = false  // ✅ Mock 여부
+) {
     val progressPercentage = (challenge.currentValue.toFloat() / challenge.targetValue.toFloat()).coerceIn(0f, 1f)
     val isCompleted = challenge.isCompleted
 
@@ -349,7 +453,9 @@ fun ChallengeItem(challenge: Challenge) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (isCompleted) AccentGreen.copy(alpha = 0.1f) else LightGray
+                if (isCompleted) AccentGreen.copy(alpha = 0.1f)
+                else if (isMockData) Color(0xFFFFF3E0)  // ✅ Mock은 연한 주황색
+                else LightGray
             )
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -380,7 +486,7 @@ fun ChallengeItem(challenge: Challenge) {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = when (challenge.questType) {
-                                "LOGIN" -> PrimaryBlue.copy(alpha = 0.15f)
+                                "LOGIN", "DAILY" -> PrimaryBlue.copy(alpha = 0.15f)
                                 "REPS" -> AccentOrange.copy(alpha = 0.15f)
                                 "CATEGORY" -> AccentGreen.copy(alpha = 0.15f)
                                 "ACCURACY" -> PrimaryPurple.copy(alpha = 0.15f)
@@ -391,7 +497,7 @@ fun ChallengeItem(challenge: Challenge) {
                     ) {
                         Text(
                             when (challenge.questType) {
-                                "LOGIN" -> "로그인"
+                                "LOGIN", "DAILY" -> "데일리"
                                 "REPS" -> "횟수"
                                 "CATEGORY" -> "카테고리"
                                 "ACCURACY" -> "정확도"
@@ -400,7 +506,7 @@ fun ChallengeItem(challenge: Challenge) {
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = when (challenge.questType) {
-                                "LOGIN" -> PrimaryBlue
+                                "LOGIN", "DAILY" -> PrimaryBlue
                                 "REPS" -> AccentOrange
                                 "CATEGORY" -> AccentGreen
                                 "ACCURACY" -> PrimaryPurple
@@ -444,7 +550,7 @@ fun ChallengeItem(challenge: Challenge) {
                 "+${challenge.rewardMileage}P",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isCompleted) AccentGreen else Color.Gray
+                color = if (isCompleted) AccentGreen else if (isMockData) Color(0xFFF57C00) else Color.Gray
             )
             if (isCompleted) {
                 Text(
