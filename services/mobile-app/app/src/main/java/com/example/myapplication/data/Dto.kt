@@ -168,12 +168,23 @@ data class ExerciseListResponse(
 
 
 data class ExerciseData(
-    @SerializedName("user_exercise_id")  // ✅ 실제 API는 user_exercise_id를 사용
+    // 1. "유저 해금 ID" (예: 89, 95, 또는 null)
+    //    이전 로그에서 null이 오는 것을 확인했으므로 Nullable(Int?)로 변경
+    @SerializedName("user_exercise_id")
+    val userExerciseId: Int?,
+
+    // 2. "마스터 운동 ID" (예: 50, 52, 15)
+    //    이것이 RecordScreen에서 필터링을 위해 'exerciseId'로 사용해야 하는 값입니다.
+    //    서버에서 이 필드를 추가했으므로 매핑합니다.
+    @SerializedName("exercise_id")
     val exerciseId: Int,
+
     @SerializedName("category")
     val category: String,
+
     @SerializedName("exercise")
     val name: String,
+
     @SerializedName("is_unlocked")
     val isUnlocked: Boolean
 ) {
@@ -183,10 +194,8 @@ data class ExerciseData(
     val exercise: String
         get() = name
 
-    val userExerciseId: Int
-        get() = exerciseId
+    // (이전에 충돌을 일으켰던 중복 getter는 제거되었습니다.)
 
-    // priceMileage는 is_unlocked로 대체 (해금된 운동은 가격이 0)
     val priceMileage: Int
         get() = if (isUnlocked) 0 else 100
 }
@@ -397,4 +406,71 @@ data class ExerciseRecord(
     val accuracy: Int,
     val datetime: String,
     val hasVideo: Boolean = false
+)
+
+// Dto.kt 파일에 이 부분을 추가하세요.
+
+// ==================== 운동 기록 (Records) ====================
+
+// GET /api/users/me/records 응답 (데이터 래퍼)
+data class ExerciseRecordsResponse(
+    @SerializedName("total_pages")
+    val totalPages: Int,
+    @SerializedName("records")
+    val records: List<ExerciseRecordItem>
+)
+
+// GET /api/users/me/records 응답 (개별 아이템)
+data class ExerciseRecordItem(
+    @SerializedName("record_id")
+    val recordId: Long,
+    @SerializedName("exercise_name")
+    val exerciseName: String,
+    @SerializedName("exercise_category")
+    val exerciseCategory: String,
+    @SerializedName("started_at")
+    val startedAt: String,
+    @SerializedName("total_duration_sec")
+    val totalDurationSec: Int,
+    @SerializedName("total_count")
+    val totalCount: Int,
+    @SerializedName("avg_accuracy")
+    val avgAccuracy: Double,
+    @SerializedName("video_path") // RecordViewModel에서 hasVideo 추론을 위해 필요
+    val videoPath: String?
+)
+
+// POST /api/users/me/records 요청
+// (이전 curl 명령어에서 사용한 JSON 본문)
+data class CreateRecordRequest(
+    @SerializedName("user_exercise_id")
+    val userExerciseId: Long,
+    @SerializedName("started_at")
+    val startedAt: String,
+    @SerializedName("total_duration_sec")
+    val totalDurationSec: Int,
+    @SerializedName("total_count")
+    val totalCount: Int,
+    @SerializedName("avg_accuracy")
+    val avgAccuracy: Double,
+    @SerializedName("save_path")
+    val savePath: String
+)
+
+// POST /api/users/me/records 응답
+// (RecordController.java에서 정의한 RecordResponseDto)
+data class CreateRecordResponse(
+    @SerializedName("success")
+    val success: Boolean,
+    @SerializedName("result_code")
+    val resultCode: Int,
+    @SerializedName("message")
+    val message: String,
+    @SerializedName("data")
+    val data: CreateRecordData?
+)
+
+data class CreateRecordData(
+    @SerializedName("record_id")
+    val recordId: Long // 저장된 기록의 ID
 )

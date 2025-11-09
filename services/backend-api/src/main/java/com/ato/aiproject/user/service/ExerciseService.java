@@ -54,6 +54,7 @@ public class ExerciseService {
                     Long userExerciseId = isUnlocked ? userExercise.getId() : null;
                     
                     return ExerciseItemDto.builder()
+                            .exercise_id(exercise.getId())
                             .user_exercise_id(userExerciseId)
                             .category(convertCategoryToKorean(exercise.getCategory()))
                             .exercise(exercise.getName())

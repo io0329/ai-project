@@ -124,4 +124,30 @@ interface ApiService {
     suspend fun getInquiries(
         @Header("Authorization") token: String
     ): InquiriesResponse
+
+
+    // ==================== 운동 기록 ====================
+
+    /**
+     * GET /api/users/me/records
+     * 운동 기록 목록 조회 (RecordViewModel에서 사용)
+     */
+    @GET("api/users/me/records")
+    suspend fun getExerciseRecords(
+        @Header("Authorization") token: String,
+        @Query("page") page: Int?,
+        @Query("exercise_id") exerciseId: Long?
+    ): ApiResponse<ExerciseRecordsResponse> // 1번에서 추가한 DTO 사용
+
+    /**
+     * POST /api/users/me/records
+     * 운동 기록 저장
+     */
+    @POST("api/users/me/records")
+    suspend fun saveExerciseRecord(
+        @Header("Authorization") token: String,
+        @Body request: CreateRecordRequest // 1번에서 추가한 DTO 사용
+    ): CreateRecordResponse // 1번에서 추가한 커스텀 DTO 사용
 }
+
+

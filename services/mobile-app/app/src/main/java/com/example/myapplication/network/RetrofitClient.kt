@@ -8,7 +8,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.219.133:8080"
+    private const val BASE_URL = "http://192.168.219.178:8080"
     const val USE_MOCK_MODE = false
     var accessToken: String? = null
     var onTokenExpired: (() -> Unit)? = null
@@ -128,45 +128,52 @@ object RetrofitClient {
             success = true,
             resultCode = 200,
             message = "운동 목록 조회 성공",
-            exercises = listOf(  // ✅ data 래퍼 제거
+            exercises = listOf(
                 // ========== STAND (서서) ==========
                 ExerciseData(
+                    userExerciseId = 101, // ✅ [수정] userExerciseId 추가
                     exerciseId = 1,
                     category = "STAND",
                     name = "스탠딩 니업",
                     isUnlocked = true
                 ),
                 ExerciseData(
+                    userExerciseId = 102, // ✅ [수정] userExerciseId 추가
                     exerciseId = 4,
                     category = "STAND",
                     name = "굿모닝",
                     isUnlocked = true
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 10,
                     category = "STAND",
                     name = "크로스 런지",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 11,
                     category = "STAND",
                     name = "사이드 런지",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 12,
                     category = "STAND",
                     name = "스텝 백워드 다이나믹 런지",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 13,
                     category = "STAND",
                     name = "스텝 포워드 다이나믹 런지",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 14,
                     category = "STAND",
                     name = "스탠딩 사이드 크런치",
@@ -175,18 +182,21 @@ object RetrofitClient {
 
                 // ========== SIT (앉아서) ==========
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 2,
                     category = "SIT",
                     name = "Y - Exercise",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 3,
                     category = "SIT",
                     name = "니푸쉬업",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 5,
                     category = "SIT",
                     name = "푸시업",
@@ -195,30 +205,35 @@ object RetrofitClient {
 
                 // ========== LIE (누워서) ==========
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 6,
                     category = "LIE",
                     name = "힙쓰러스트",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 7,
                     category = "LIE",
                     name = "시저크로스",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 8,
                     category = "LIE",
                     name = "바이시클 크런치",
                     isUnlocked = false
                 ),
                 ExerciseData(
+                    userExerciseId = 103, // ✅ [수정] userExerciseId 추가
                     exerciseId = 9,
                     category = "LIE",
                     name = "크런치",
                     isUnlocked = true
                 ),
                 ExerciseData(
+                    userExerciseId = null, // ✅ [수정] userExerciseId 추가
                     exerciseId = 15,
                     category = "LIE",
                     name = "라잉 레그 레이즈",
