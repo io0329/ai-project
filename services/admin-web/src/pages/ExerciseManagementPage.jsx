@@ -37,7 +37,7 @@ const ExerciseManagementPage = ({ onDetailClick, onAddClick }) => {
       if (showLoading) setIsLoading(true);
       setError(null);
       const token = localStorage.getItem("adminToken");
-      const API_URL = "http://localhost:8080/api/admin/exercises";
+      const API_URL = "/api/admin/exercises";
 
       try {
         const response = await axios.get(API_URL, {
@@ -113,7 +113,7 @@ const ExerciseManagementPage = ({ onDetailClick, onAddClick }) => {
       return;
 
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
+    const API_URL = `/api/admin/exercises/${exerciseId}`;
 
     try {
       const response = await axios.delete(API_URL, {

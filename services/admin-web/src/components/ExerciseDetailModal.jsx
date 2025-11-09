@@ -30,7 +30,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
     setError(null);
     const token = localStorage.getItem("adminToken");
     // Ensure API endpoint is correct
-    const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
+    const API_URL = `/api/admin/exercises/${exerciseId}`;
 
     try {
       const response = await axios.get(API_URL, {
@@ -82,7 +82,7 @@ const ExerciseDetailModal = ({ exerciseId, onClose }) => {
   const handleSave = async () => {
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/exercises/${exerciseId}`;
+    const API_URL = `/api/admin/exercises/${exerciseId}`;
 
     // Define payload based on API documentation (p.169)
     const payload = {

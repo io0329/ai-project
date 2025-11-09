@@ -67,7 +67,7 @@ const CreateExerciseModal = ({ onClose }) => {
 
     setIsSaving(true);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "http://localhost:8080/api/admin/exercises";
+    const API_URL = "/api/admin/exercises";
 
     const payload = {
       name: formData.name,

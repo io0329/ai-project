@@ -35,7 +35,7 @@ const InquiryReplyModal = ({
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/inquiries/${inquiryId}`;
+    const API_URL = `/api/admin/inquiries/${inquiryId}`;
 
     try {
       const response = await axios.get(API_URL, {
@@ -98,7 +98,7 @@ const InquiryReplyModal = ({
     setIsSaving(true);
 
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/inquiries/${inquiryId}`;
+    const API_URL = `/api/admin/inquiries/${inquiryId}`;
     const payload = {
       replied_content: replyContent,
     };

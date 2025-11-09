@@ -22,7 +22,7 @@ const DashboardPage = ({ onPageChange }) => {
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "http://localhost:8080/api/admin/dashboard";
+    const API_URL = "/api/admin/dashboard";
 
     try {
       const response = await axios.get(API_URL, {

@@ -34,7 +34,7 @@ const AIManagerPage = () => {
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "http://localhost:8080/api/admin/ai-models";
+    const API_URL = "/api/admin/ai-models";
 
     try {
       const response = await axios.get(API_URL, {
@@ -95,7 +95,7 @@ const AIManagerPage = () => {
 
   const fetchTrainingJobs = useCallback(async () => {
     const token = localStorage.getItem("adminToken");
-    const API_URL = "http://localhost:8080/api/admin/training-models";
+    const API_URL = "/api/admin/training-models";
     try {
       const response = await axios.get(API_URL, {
         headers: { Authorization: `Bearer ${token}` },
@@ -124,7 +124,7 @@ const AIManagerPage = () => {
     }
 
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/ai-models/${modelId}/activate`;
+    const API_URL = `/api/admin/ai-models/${modelId}/activate`;
     setError(null);
 
     try {
@@ -158,7 +158,7 @@ const AIManagerPage = () => {
     }
 
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/ai-models/${modelId}`;
+    const API_URL = `/api/admin/ai-models/${modelId}`;
     setError(null);
 
     try {
@@ -197,7 +197,7 @@ const AIManagerPage = () => {
     }
 
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/ai-models/${selectedMetricsModelId}`;
+    const API_URL = `/api/admin/ai-models/${selectedMetricsModelId}`;
 
     try {
       const response = await axios.get(API_URL, {
@@ -209,7 +209,7 @@ const AIManagerPage = () => {
         setCurrentModelMetrics(modelData);
 
         if (modelData.plotPath) {
-          const imageApiUrl = `http://localhost:8080/${modelData.plotPath}`;
+          const imageApiUrl = `/${modelData.plotPath}`;
 
           const imageResponse = await axios.get(imageApiUrl, {
             headers: { Authorization: `Bearer ${token}` },

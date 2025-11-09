@@ -41,7 +41,7 @@ const InquiryManagementPage = ({
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "http://localhost:8080/api/admin/inquiries";
+    const API_URL = "/api/admin/inquiries";
 
     const params = {
       page: filter.page,

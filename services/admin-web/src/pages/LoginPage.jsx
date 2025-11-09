@@ -16,7 +16,7 @@ const LoginPage = ({ onLogin, onGoToSignup }) => {
     try {
       // **[API 연동 코드]** (POST /api/admin/auth/login - 164p)
       const response = await axios.post(
-        "http://localhost:8080/api/admin/auth/login",
+        "/api/admin/auth/login",
         {
           login_id: loginId,
           password: password,

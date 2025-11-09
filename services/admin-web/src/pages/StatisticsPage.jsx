@@ -74,7 +74,7 @@ const StatisticsPage = () => {
       const token = localStorage.getItem("adminToken");
       // ⭐️ [FIX] API 엔드포인트 수정: /exercise-selections → /exercise-selection
       const API_URL =
-        "http://localhost:8080/api/admin/stats/exercise-selection";
+        "/api/admin/stats/exercise-selection";
 
       const { start_date, end_date } = getDatesFromPeriod(
         filter.period,

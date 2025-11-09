@@ -72,7 +72,7 @@ const AdminSignupPage = ({ onSignupSuccess }) => {
     try {
       // **[API 연동 활성화]**
       const response = await axios.post(
-        "http://localhost:8080/api/admin/auth/signup",
+        "/api/admin/auth/signup",
         formData
       );
 

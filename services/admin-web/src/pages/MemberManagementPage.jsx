@@ -24,7 +24,7 @@ const MemberManagementPage = ({ onDetailClick, onAddClick }) => {
       setError(null);
 
       const token = localStorage.getItem("adminToken");
-      const API_URL = "http://localhost:8080/api/admin/users";
+      const API_URL = "/api/admin/users";
 
       try {
         const response = await axios.get(API_URL, {
@@ -75,7 +75,7 @@ const MemberManagementPage = ({ onDetailClick, onAddClick }) => {
     }
 
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/users/${userId}`;
+    const API_URL = `/api/admin/users/${userId}`;
 
     try {
       const response = await axios.delete(API_URL, {

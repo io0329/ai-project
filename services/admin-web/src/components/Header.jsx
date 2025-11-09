@@ -16,7 +16,7 @@ const Header = ({ username, onLogout }) => {
 
   const handleLogout = async () => {
     const token = localStorage.getItem("adminToken");
-    const API_URL = "http://localhost:8080/api/admin/auth/logout";
+    const API_URL = "/api/admin/auth/logout";
 
     console.log("Attempting Logout (POST /api/admin/auth/logout)...");
 

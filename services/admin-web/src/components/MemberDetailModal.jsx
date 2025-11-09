@@ -24,7 +24,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/users/${memberId}`;
+    const API_URL = `/api/admin/users/${memberId}`;
 
     try {
       const response = await axios.get(API_URL, {
@@ -75,7 +75,7 @@ const MemberDetailModal = ({ memberId, onClose }) => {
   const handleSave = async () => {
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = `http://localhost:8080/api/admin/users/${memberId}`;
+    const API_URL = `/api/admin/users/${memberId}`;
 
     // 설계서 168p 기준, 전송할 필드만 정의 (닉네임, 마일리지, 역할에 해당하는 role)
     const payload = {
