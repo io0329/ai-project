@@ -1,10 +1,12 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
 import android.Manifest
-import androidx.camera.core.*
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
-import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -12,7 +14,14 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -75,7 +84,8 @@ fun CameraSurface(
     // --- RepCounter / PoseClassifier / CameraAnalyzer (외부 구현 사용)
     val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
     val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
-    val cameraAnalyzer = remember(context, repCounter, poseClassifier, onResult) {
+    val onResultRef by rememberUpdatedState(onResult)
+    val cameraAnalyzer = remember(context, repCounter, poseClassifier) {
         CameraAnalyzer(
             context = context,
             repCounter = repCounter,
@@ -86,7 +96,7 @@ fun CameraSurface(
                     feedbackList = result.feedbackMessages,
                     accuracy = result.accuracy
                 )
-                onResult(feedback, false, null)
+                onResultRef(feedback, false, null) // 최신 콜백으로 위임
             }
         )
     }
