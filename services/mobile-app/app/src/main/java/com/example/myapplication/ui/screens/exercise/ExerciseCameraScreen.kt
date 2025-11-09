@@ -4,6 +4,7 @@ package com.example.myapplication.ui.screens.exercise
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import com.example.myapplication.ui.screens.exercise.panels.CompetitionContentPa
 import com.example.myapplication.ui.screens.exercise.panels.CompetitionPanel
 import com.example.myapplication.ui.screens.exercise.panels.ContentPanel
 import com.example.myapplication.ui.screens.exercise.panels.CorrectContentPanel
+import com.example.myapplication.ui.screens.exercise.panels.MediaRepository
 import com.example.myapplication.ui.screens.exercise.panels.RecordContentPanel
 import kotlin.String
 
@@ -132,21 +134,33 @@ fun ExerciseCameraScreen(
                 TextButton(onClick = {
                     askLoadDialog = false
 
-                    // SAF 실행: 영상 하나 선택
-                    pickVideoLauncher.launch(arrayOf("video/*"))
+                    // 내부 저장소에서 운동명으로 시작하는 파일 검색
+                    val allVideos = MediaRepository.listVideos(context)
+                    val filtered = allVideos.filter {
+                        it.name.startsWith(exerciseName.lowercase())
+                    }
+
+                    if (filtered.isNotEmpty()) {
+                        // ✅ 있으면 자동 선택
+                        pickedVideoUri = Uri.fromFile(filtered.first())
+                    } else {
+                        // ❌ 없으면 안내 메시지만 띄우기
+                        Toast
+                            .makeText(context, "해당 운동의 저장된 영상이 없습니다.", Toast.LENGTH_SHORT)
+                            .show()
+                    }
                 }) {
                     Text("예, 불러오기")
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    askLoadDialog = false
-                }) {
+                TextButton(onClick = { askLoadDialog = false }) {
                     Text("아니오")
                 }
             }
         )
     }
+
 
 
 
