@@ -1,8 +1,6 @@
 package com.example.myapplication.ui.screens.exercise
 
 // ⭐️ 1. TTSManager 임포트 (경로 확인 필수)
-import android.Manifest
-import android.R.attr.mode
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -149,6 +147,7 @@ fun ExerciseCameraScreen(
             }
         )
     }
+
 
 
 

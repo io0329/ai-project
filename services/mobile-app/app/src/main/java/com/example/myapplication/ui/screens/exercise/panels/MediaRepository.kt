@@ -81,7 +81,7 @@ object MediaRepository {
         preferExternal: Boolean = true,
         subDir: String = "pose_repo"
     ): List<File> {
-        val dir = getVideoRepoDir(context, preferExternal, subDir)
+        val dir = getVideoRepoDir(context, preferExternal)
         return dir.listFiles { f -> f.isFile && f.extension.lowercase() in setOf("mp4", "m4v", "mov") }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()

@@ -58,15 +58,12 @@ import com.example.myapplication.ui.theme.AccentOrange
 import com.example.myapplication.ui.theme.AccentYellow
 import com.example.myapplication.ui.theme.LightGray
 import com.example.myapplication.ui.theme.PrimaryBlue
-import com.example.myapplication.data.ExerciseDetail
 import com.example.myapplication.data.ExerciseDetailRepository
-import androidx.compose.foundation.lazy.LazyColumn
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import com.example.myapplication.ui.screens.exercise.ExerciseMode
 
 // ✅ Document 9의 UI + Document 10의 API 방식
 @Composable
@@ -548,7 +545,7 @@ fun CompetitionVideoSelectScreen(
 fun ExerciseDetailScreen(
     exerciseName: String,
     onBack: () -> Unit,
-    onModeSelected: (String) -> Unit
+    onModeSelected: (ExerciseMode) -> Unit
 ) {
     var showModeDialog by remember { mutableStateOf(false) }
     val exerciseDetail = remember(exerciseName) {
@@ -1329,7 +1326,7 @@ fun PreviewExerciseDetailScreen() {
         ExerciseDetailScreen(
             exerciseName = "스탠딩 니업",
             onBack = {},
-            onModeSelected = {}
+            onModeSelected = { _: ExerciseMode -> }
         )
     }
 }

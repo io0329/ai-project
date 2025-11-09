@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -99,6 +100,7 @@ fun FitnessApp() {
     var currentScreen by remember { mutableStateOf("start") }
     var selectedTab by remember { mutableStateOf(0) }
     var selectedExercise by remember { mutableStateOf("") }
+    var selectedMode by rememberSaveable { mutableStateOf<ExerciseMode?>(null) }
 
     when (currentScreen) {
         "start" -> StartScreen(
@@ -121,35 +123,21 @@ fun FitnessApp() {
             onLogout = { currentScreen = "start" }
         )
 
+        // --- ExerciseDetailScreen 선택 시 ---
         "exerciseDetail" -> ExerciseDetailScreen(
             exerciseName = selectedExercise,
             onBack = { currentScreen = "home" },
             onModeSelected = { mode ->
-                // ✅ 모드에 따라 ExerciseCameraScreen 호출
-                currentScreen = when (mode) {
-                    ExerciseMode.Correct     -> "camera_correction"
-                    ExerciseMode.Record      -> "camera_record"
-                    ExerciseMode.Competition -> "camera_competition"
-                }
+                // ✅ 단일 camera 화면으로 이동
+                selectedMode = mode           // rememberSaveable 등으로 상태 저장
+                currentScreen = "camera"
             }
         )
 
-        // ✅ 카메라 화면 연결
-        "camera_correction" -> ExerciseCameraScreen(
+// --- 카메라 화면 (모드별 처리 통합) ---
+        "camera" -> ExerciseCameraScreen(
             exerciseName = selectedExercise,
-            exerciseType = "교정",
-            onNavigateBack = { currentScreen = "exerciseDetail" }
-        )
-
-        "camera_record" -> ExerciseCameraScreen(
-            exerciseName = selectedExercise,
-            exerciseType = "기록",
-            onNavigateBack = { currentScreen = "exerciseDetail" }
-        )
-
-        "camera_competition" -> ExerciseCameraScreen(
-            exerciseName = selectedExercise,
-            exerciseType = "경쟁",
+            exerciseMode = selectedMode ?: ExerciseMode.Correct,      // Correct / Record / Competition
             onNavigateBack = { currentScreen = "exerciseDetail" }
         )
     }
