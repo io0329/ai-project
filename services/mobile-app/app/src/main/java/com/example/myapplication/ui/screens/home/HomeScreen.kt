@@ -30,23 +30,18 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
     var challenges by remember { mutableStateOf<List<Challenge>>(emptyList()) }
     var totalEarnedToday by remember { mutableStateOf(0) }
     var isChallengesLoading by remember { mutableStateOf(true) }
-    var isCompletingChallenge by remember { mutableStateOf(false) }
-    var showMileageRewardDialog by remember { mutableStateOf(false) }
-    var rewardAmount by remember { mutableStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var showErrorDialog by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
+    var refreshTrigger by remember { mutableStateOf(0) }  // ✅ 새로고침 트리거
     val scope = rememberCoroutineScope()
 
-    // 사용자 정보 로드
-    LaunchedEffect(Unit) {
+    // ✅ 사용자 정보 로드 함수
+    fun loadUserInfo() {
         scope.launch {
             try {
                 val token = RetrofitClient.accessToken
-                Log.d("HomeTab", "=== 사용자 정보 로드 시작 ===")
-                Log.d("HomeTab", "🔑 현재 토큰: ${if (token != null) "${token.take(20)}..." else "null"}")
-
                 if (token.isNullOrEmpty()) {
-                    Log.e("HomeTab", "❌ 토큰이 없습니다!")
                     userNickname = "로그인 필요"
                     userMileage = 0
                     isLoading = false
@@ -54,50 +49,35 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                 }
 
                 val response = RetrofitClient.apiService.getUserInfo("Bearer $token")
-
-                Log.d("HomeTab", "📥 원본 응답: $response")
-                Log.d("HomeTab", "success: ${response.success}")
-                Log.d("HomeTab", "message: ${response.message}")
-                Log.d("HomeTab", "resultCode: ${response.resultCode}")
-
                 if (response.success) {
-                    // ✅ data.userInfo 대신 userInfo 직접 접근 (응답 구조에 따라)
                     val userInfo = response.userInfo
-
                     if (userInfo != null) {
                         userNickname = userInfo.nickname
                         userMileage = userInfo.balanceMileage
-                        Log.d("HomeTab", "✅ 파싱 성공!")
-                        Log.d("HomeTab", "✅ 닉네임: $userNickname")
-                        Log.d("HomeTab", "✅ 마일리지: $userMileage")
-                    } else {
-                        Log.e("HomeTab", "❌ userInfo가 null입니다")
-                        // 디버깅: 전체 응답 출력
-                        Log.e("HomeTab", "전체 응답 내용: $response")
+                        Log.d("HomeTab", "✅ 닉네임: $userNickname, 마일리지: $userMileage")
                     }
-                } else {
-                    Log.e("HomeTab", "❌ 응답 실패: ${response.message}")
                 }
                 isLoading = false
-            } catch (e: retrofit2.HttpException) {
-                isLoading = false
-                Log.e("HomeTab", "❌ HTTP 에러: ${e.code()}", e)
-                Log.e("HomeTab", "에러 본문: ${e.response()?.errorBody()?.string()}")
             } catch (e: Exception) {
                 isLoading = false
-                Log.e("HomeTab", "❌ 예외 발생: ${e.message}", e)
-                e.printStackTrace()
+                Log.e("HomeTab", "❌ 사용자 정보 로드 실패", e)
             }
         }
+    }
 
-        // 챌린지 로드
+    // ✅ 챌린지 로드 함수
+    fun loadChallenges() {
         scope.launch {
             try {
                 val token = RetrofitClient.accessToken
                 if (token.isNullOrEmpty()) {
-                    throw Exception("토큰이 없습니다.")
+                    isChallengesLoading = false
+                    return@launch
                 }
-                Log.d("HomeTab", "챌린지 요청 시작")
+
+                isChallengesLoading = true
+                Log.d("HomeTab", "📋 챌린지 요청 시작")
+
                 val challengesResponse = RetrofitClient.apiService.getChallenges("Bearer $token")
 
                 if (challengesResponse.success) {
@@ -105,13 +85,41 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                     totalEarnedToday = challengesResponse.challenges
                         .filter { it.isCompleted }
                         .sumOf { it.rewardMileage }
-                    Log.d("HomeTab", "챌린지 로드 성공: ${challenges.size}개")
+                    Log.d("HomeTab", "✅ 챌린지: ${challenges.size}개, 오늘 획득: ${totalEarnedToday}P")
+
+                    // ✅ 각 챌린지 상태 로그
+                    challenges.forEach { challenge ->
+                        Log.d("HomeTab", "  - ${challenge.questTitle}: ${challenge.currentValue}/${challenge.targetValue} (${challenge.status})")
+                    }
                 }
                 isChallengesLoading = false
+                isRefreshing = false
             } catch (e: Exception) {
                 isChallengesLoading = false
-                Log.e("HomeTab", "챌린지 로드 실패", e)
+                isRefreshing = false
+                Log.e("HomeTab", "❌ 챌린지 로드 실패", e)
             }
+        }
+    }
+
+    // ✅ 전체 새로고침 함수
+    fun refreshAll() {
+        Log.d("HomeTab", "🔄 전체 새로고침 시작")
+        isRefreshing = true
+        loadUserInfo()
+        loadChallenges()
+    }
+
+    // ✅ 초기 로드
+    LaunchedEffect(Unit) {
+        loadUserInfo()
+        loadChallenges()
+    }
+
+    // ✅ refreshTrigger 변경 시 자동 새로고침
+    LaunchedEffect(refreshTrigger) {
+        if (refreshTrigger > 0) {
+            refreshAll()
         }
     }
 
@@ -250,18 +258,39 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("📋 오늘의 챌린지", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        if (!isChallengesLoading) {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = AccentGreen.copy(alpha = 0.2f)),
-                                shape = RoundedCornerShape(8.dp)
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isChallengesLoading && totalEarnedToday > 0) {
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = AccentGreen.copy(alpha = 0.2f)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        "오늘 획득: +${totalEarnedToday}P",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AccentGreen,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+
+                            // ✅ 새로고침 버튼
+                            IconButton(
+                                onClick = { refreshAll() },
+                                enabled = !isRefreshing
                             ) {
-                                Text(
-                                    "오늘 획득: +${totalEarnedToday}P",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentGreen,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
+                                if (isRefreshing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Text("🔄", fontSize = 20.sp)
+                                }
                             }
                         }
                     }
@@ -275,6 +304,13 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         ) {
                             CircularProgressIndicator()
                         }
+                    } else if (challenges.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(100.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("오늘의 챌린지가 없습니다", color = Color.Gray)
+                        }
                     } else {
                         challenges.forEach { challenge ->
                             ChallengeItem(challenge = challenge)
@@ -287,24 +323,33 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
             }
         }
     }
+
+    // 에러 다이얼로그
+    if (showErrorDialog) {
+        AlertDialog(
+            onDismissRequest = { showErrorDialog = false },
+            title = { Text("오류") },
+            text = { Text(errorMessage) },
+            confirmButton = {
+                TextButton(onClick = { showErrorDialog = false }) {
+                    Text("확인")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun ChallengeItem(challenge: Challenge) {
     val progressPercentage = (challenge.currentValue.toFloat() / challenge.targetValue.toFloat()).coerceIn(0f, 1f)
-
-    // ✅ status를 기반으로 완료 여부 및 보상 수령 가능 여부 판단
-    val isCompleted = challenge.status == "COMPLETED"
-    val canClaim = challenge.currentValue >= challenge.targetValue && challenge.status == "IN_PROGRESS"
+    val isCompleted = challenge.isCompleted
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (challenge.isCompleted) AccentGreen.copy(alpha = 0.1f)
-                else if (canClaim) AccentYellow.copy(alpha = 0.1f)
-                else LightGray
+                if (isCompleted) AccentGreen.copy(alpha = 0.1f) else LightGray
             )
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,13 +360,8 @@ fun ChallengeItem(challenge: Challenge) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ✅ 상태에 따른 아이콘
             Text(
-                when {
-                    isCompleted -> "✅"
-                    canClaim -> "🎁"
-                    else -> "⬜"
-                },
+                if (isCompleted) "✅" else "⬜",
                 fontSize = 24.sp
             )
 
@@ -337,7 +377,6 @@ fun ChallengeItem(challenge: Challenge) {
                         color = if (isCompleted) Color.Gray else Color.Black
                     )
 
-                    // ✅ 퀘스트 타입 뱃지
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = when (challenge.questType) {
@@ -375,7 +414,6 @@ fun ChallengeItem(challenge: Challenge) {
                 if (!isCompleted) {
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // 진행 바
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -387,7 +425,7 @@ fun ChallengeItem(challenge: Challenge) {
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(progressPercentage)
-                                .background(if (canClaim) AccentGreen else PrimaryBlue)
+                                .background(PrimaryBlue)
                         )
                     }
 
@@ -400,25 +438,21 @@ fun ChallengeItem(challenge: Challenge) {
                 }
             }
         }
-        // 보상 표시
-        if (isCompleted) {
-            Text("완료", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
-        } else {
-            Column(horizontalAlignment = Alignment.End) {
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                "+${challenge.rewardMileage}P",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isCompleted) AccentGreen else Color.Gray
+            )
+            if (isCompleted) {
                 Text(
-                    "+${challenge.rewardMileage}P",
-                    fontSize = 14.sp,
+                    "완료",
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (canClaim) AccentGreen else Color.Gray
+                    color = AccentGreen
                 )
-                if (canClaim) {
-                    Text(
-                        "수령가능",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentGreen
-                    )
-                }
             }
         }
     }

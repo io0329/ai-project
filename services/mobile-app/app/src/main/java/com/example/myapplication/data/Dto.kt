@@ -474,3 +474,26 @@ data class CreateRecordData(
     @SerializedName("record_id")
     val recordId: Long // 저장된 기록의 ID
 )
+// ==================== 통계 (Statistics) ====================
+
+data class StatisticsResponse(
+    @SerializedName("success")
+    val success: Boolean,
+    @SerializedName("result_code")
+    val resultCode: Int,
+    @SerializedName("message")
+    val message: String,
+    @SerializedName("type")
+    val type: String,
+    @SerializedName("period")
+    val period: String,
+    @SerializedName("stats_data")
+    val statsData: List<StatsDataItem>
+)
+
+data class StatsDataItem(
+    @SerializedName("date")
+    val date: String,
+    @SerializedName("avg_accuracy")
+    val avgAccuracy: Float
+)
