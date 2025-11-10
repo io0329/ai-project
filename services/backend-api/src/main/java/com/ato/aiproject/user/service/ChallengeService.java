@@ -70,43 +70,47 @@ public class ChallengeService {
         int todayTotalDuration = (int) getTodayTotalDuration(user, today);
         
         // 퀘스트 1: 출석 체크
+        int attendanceValue = challenge.getAchievedAttendance() ? 1 : 0;
         challenges.add(ChallengeItemDto.builder()
                 .quest_title("오늘의 첫 운동하기")
                 .quest_type("ATTENDANCE")
                 .target_value(1)
-                .current_value(challenge.getAchievedAttendance() ? 1 : 0)
+                .current_value(attendanceValue)
                 .reward_mileage(50)
-                .status(getStatus(challenge.getAchievedAttendance(), challenge.getReceivedAttendanceMileage()))
+                .status(getStatus(challenge.getAchievedAttendance(), challenge.getReceivedAttendanceMileage(), attendanceValue, 1))
                 .build());
         
         // 퀘스트 2: 운동 20회 달성
+        int repsValue = Math.min(todayTotalCount, 20);
         challenges.add(ChallengeItemDto.builder()
                 .quest_title("운동 20회 완료하기")
                 .quest_type("REPS")
                 .target_value(20)
-                .current_value(Math.min(todayTotalCount, 20))  // 실시간 카운트
+                .current_value(repsValue)  // 실시간 카운트
                 .reward_mileage(50)
-                .status(getStatus(challenge.getAchievedClass1(), challenge.getReceivedClass1Mileage()))
+                .status(getStatus(challenge.getAchievedClass1(), challenge.getReceivedClass1Mileage(), repsValue, 20))
                 .build());
         
         // 퀘스트 3: 정확도 80% 이상 3회
+        int accuracyValue = Math.min(todayHighAccuracyCount, 3);
         challenges.add(ChallengeItemDto.builder()
                 .quest_title("정확도 80% 이상 3회 달성")
                 .quest_type("ACCURACY")
                 .target_value(3)
-                .current_value(Math.min(todayHighAccuracyCount, 3))  // 실시간 카운트
+                .current_value(accuracyValue)  // 실시간 카운트
                 .reward_mileage(50)
-                .status(getStatus(challenge.getAchievedClass2(), challenge.getReceivedClass2Mileage()))
+                .status(getStatus(challenge.getAchievedClass2(), challenge.getReceivedClass2Mileage(), accuracyValue, 3))
                 .build());
         
         // 퀘스트 4: 운동 시간 5분(300초) 이상
+        int durationValue = Math.min(todayTotalDuration, 300);
         challenges.add(ChallengeItemDto.builder()
                 .quest_title("운동 시간 5분 이상 달성")
                 .quest_type("DURATION")
                 .target_value(300)
-                .current_value(Math.min(todayTotalDuration, 300))  // 실시간 카운트
+                .current_value(durationValue)  // 실시간 카운트
                 .reward_mileage(50)
-                .status(getStatus(challenge.getAchievedClass3(), challenge.getReceivedClass3Mileage()))
+                .status(getStatus(challenge.getAchievedClass3(), challenge.getReceivedClass3Mileage(), durationValue, 300))
                 .build());
         
         // 5. 응답 생성
@@ -122,16 +126,25 @@ public class ChallengeService {
      * 챌린지 상태 계산
      * @param achieved 달성 여부
      * @param receivedMileage 보상 수령 여부
+     * @param currentValue 현재 진행값
+     * @param targetValue 목표값
      * @return 상태 (COMPLETED, IN_PROGRESS, NOT_STARTED)
      */
-    private String getStatus(Boolean achieved, Object receivedMileage) {
+    private String getStatus(Boolean achieved, Object receivedMileage, int currentValue, int targetValue) {
+        // 달성 완료 + 보상 수령 = COMPLETED
         if (achieved && receivedMileage != null) {
             return "COMPLETED";
-        } else if (achieved && receivedMileage == null) {
-            return "IN_PROGRESS";
-        } else {
-            return "NOT_STARTED";
         }
+        // 진행 중 (0 < current < target)
+        if (currentValue > 0 && currentValue < targetValue) {
+            return "IN_PROGRESS";
+        }
+        // 달성했지만 보상 미수령 = IN_PROGRESS (API 호출하면 자동 수령되므로 거의 발생하지 않음)
+        if (achieved && receivedMileage == null) {
+            return "IN_PROGRESS";
+        }
+        // 아무것도 안함
+        return "NOT_STARTED";
     }
     
     /**
