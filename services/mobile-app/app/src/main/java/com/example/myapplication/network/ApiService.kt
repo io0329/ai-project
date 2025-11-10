@@ -149,14 +149,12 @@ interface ApiService {
         @Body request: CreateRecordRequest // 1번에서 추가한 DTO 사용
     ): CreateRecordResponse // 1번에서 추가한 커스텀 DTO 사용
 
-/* GET /api/users/me/stats
-* 통계 조회 (주간/월간)
-*/
-@GET("api/users/me/stats")
-suspend fun getStatistics(
-    @Header("Authorization") token: String,
-    @Query("period") period: String,  // "weekly" or "monthly"
-    @Query("exercise_id") exerciseId: Int?
-): StatisticsResponse
-}
+    @GET("api/users/me/stats")
+    suspend fun getStatistics(
+        @Header("Authorization") token: String,
+        @Query("period") period: String,  // "weekly" or "monthly"
+        @Query("exercise_id") exerciseId: Int?,
+        @Query("type") type: String?  // "accuracy", "count", "duration"
+    ): StatisticsResponse
+    }
 

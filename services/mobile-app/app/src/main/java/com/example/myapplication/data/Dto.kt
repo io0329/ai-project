@@ -488,6 +488,8 @@ data class CreateRecordData(
 )
 // ==================== 통계 (Statistics) ====================
 
+// ==================== 통계 (Statistics) ====================
+
 data class StatisticsResponse(
     @SerializedName("success")
     val success: Boolean,
@@ -506,6 +508,13 @@ data class StatisticsResponse(
 data class StatsDataItem(
     @SerializedName("date")
     val date: String,
+
     @SerializedName("avg_accuracy")
-    val avgAccuracy: Float
+    val avgAccuracy: Float? = null,
+
+    @SerializedName("total_count")
+    val totalCount: Int? = null,
+
+    @SerializedName("total_duration_sec")
+    val totalDurationSec: Int? = null
 )
