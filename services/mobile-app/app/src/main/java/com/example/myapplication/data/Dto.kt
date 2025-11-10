@@ -68,6 +68,18 @@ data class FindIdResponse(
     val loginId: String
 )
 
+// ✅ 아이디 찾기 전용 응답 (data 래퍼 없음)
+data class FindIdVerifyResponse(
+    @SerializedName("success")
+    val success: Boolean,
+    @SerializedName("result_code")
+    val resultCode: Int,
+    @SerializedName("message")
+    val message: String,
+    @SerializedName("login_id")  // ✅ 최상위에 있음
+    val loginId: String
+)
+
 // ==================== 공통 (Common) ====================
 
 data class ApiResponse<T>(

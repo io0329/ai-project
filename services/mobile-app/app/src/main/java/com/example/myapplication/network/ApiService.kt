@@ -48,7 +48,7 @@ interface ApiService {
     suspend fun findIdVerify(
         @Body request: FindIdVerifyRequest,
         @Query("email") email: String
-    ): ApiResponse<FindIdResponse>
+    ): FindIdVerifyResponse  // ✅ ApiResponse<FindIdResponse> → FindIdVerifyResponse
 
     // ==================== 회원 정보 ====================
 

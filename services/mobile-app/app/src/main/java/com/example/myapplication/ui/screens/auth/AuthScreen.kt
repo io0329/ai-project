@@ -972,7 +972,12 @@ fun FindIdScreen(onBack: () -> Unit) {
                         trailingIcon = {
                             if (remainingTime > 0) {
                                 Text(
-                                    "${remainingTime / 60}:${String.format("%02d", remainingTime % 60)}",
+                                    "${remainingTime / 60}:${
+                                        String.format(
+                                            "%02d",
+                                            remainingTime % 60
+                                        )
+                                    }",
                                     color = if (remainingTime <= 30) Color.Red else AccentOrange,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1001,7 +1006,7 @@ fun FindIdScreen(onBack: () -> Unit) {
                                 try {
                                     val response = if (RetrofitClient.USE_MOCK_MODE) {
                                         kotlinx.coroutines.delay(800)
-                                        RetrofitClient.createMockFindIdResponse(
+                                        RetrofitClient.createMockFindIdVerifyResponse(  // ✅ 새 함수 사용
                                             success = true,
                                             loginId = "user123"
                                         )
@@ -1016,11 +1021,10 @@ fun FindIdScreen(onBack: () -> Unit) {
                                     if (response.success && remainingTime > 0) {
                                         isEmailVerified = true
                                         remainingTime = 0
-                                        // login_id가 최상위에 있거나 data 안에 있을 수 있음
-                                        foundId = response.data?.loginId ?: ""  // ✅
+                                        foundId = response.loginId  // ✅ 직접 접근
 
                                         if (foundId.isEmpty()) {
-                                            errorMessage = "아이디를 찾을 수 없습니다. 서버 응답을 확인해주세요."
+                                            errorMessage = "아이디를 찾을 수 없습니다."
                                             showErrorDialog = true
                                         } else {
                                             showResultDialog = true

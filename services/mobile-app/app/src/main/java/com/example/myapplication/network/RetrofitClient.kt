@@ -90,16 +90,18 @@ object RetrofitClient {
         )
     }
 
-    // 아이디 찾기 Mock
-    fun createMockFindIdResponse(
+// RetrofitClient.kt의 Mock 함수들 부분에 추가
+
+    // ✅ 아이디 찾기 Mock (새 구조)
+    fun createMockFindIdVerifyResponse(
         success: Boolean = true,
         loginId: String = "user123"
-    ): ApiResponse<FindIdResponse> {
-        val data = if (success) FindIdResponse(loginId = loginId) else null
-        return createMockResponse(
+    ): FindIdVerifyResponse {
+        return FindIdVerifyResponse(
             success = success,
-            message = if (success) "아이디 확인 성공" else "아이디 찾기 실패",
-            data = data
+            resultCode = if (success) 200 else 400,
+            message = if (success) "아이디 찾기가 완료되었습니다." else "인증 실패",
+            loginId = loginId
         )
     }
 
