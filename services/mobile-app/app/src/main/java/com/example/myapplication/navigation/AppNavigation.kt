@@ -17,20 +17,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import androidx.navigation.navigation
 import com.example.myapplication.ui.screens.auth.*
 import com.example.myapplication.ui.screens.exercise.*
 import com.example.myapplication.ui.screens.home.*
 import com.example.myapplication.ui.screens.mileage.*
 import com.example.myapplication.ui.screens.profile.*
 import com.example.myapplication.ui.screens.record.*
-import com.example.myapplication.ui.screens.exercise.ExerciseCameraScreen
-import com.example.myapplication.ui.screens.exercise.ExerciseDetailScreen
-import com.example.myapplication.ui.screens.exercise.ExerciseListTab
+// (필요한 import가 누락되면 추가하세요)
 
 
-
-
-
+/**
+ * ⭐️ 1. [유지] 기존 HomeScreen Composable
+ * 이 코드는 제공해주신 파일의 내용과 동일합니다. (수정 없음)
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -93,68 +98,119 @@ fun HomeScreen(
         }
     }
 }
+
+/**
+ * ⭐️ 2. [대체] 기존 FitnessApp을 NavHost로 대체
+ * MainActivity에서 이 Composable을 호출해야 합니다.
+ */
 @Composable
-fun FitnessApp() {
-    var currentScreen by remember { mutableStateOf("start") }
-    var selectedTab by remember { mutableStateOf(0) }
-    var selectedExercise by remember { mutableStateOf("") }
+fun AppNavHost(navController: NavHostController) {
 
-    when (currentScreen) {
-        "start" -> StartScreen(
-            onLogin = { currentScreen = "home" },
-            onSignup = { currentScreen = "signup" },
-            onFindId = { currentScreen = "findId" },
-            onChangePassword = { currentScreen = "changePassword" }
-        )
-        "signup" -> SignupScreen(onBack = { currentScreen = "start" })
-        "findId" -> FindIdScreen(onBack = { currentScreen = "start" })
-        "changePassword" -> ChangePasswordScreen(onBack = { currentScreen = "start" })
+    NavHost(
+        navController = navController,
+        startDestination = AppRoutes.AUTH_GRAPH // 1. 앱의 시작점은 "인증"
+    ) {
 
-        "home" -> HomeScreen(
-            selectedTab = selectedTab,
-            onTabSelected = { selectedTab = it },
-            onExerciseClick = { exercise ->
-                selectedExercise = exercise
-                currentScreen = "exerciseDetail"
-            },
-            onLogout = { currentScreen = "start" }
-        )
-
-        "exerciseDetail" -> ExerciseDetailScreen(
-            exerciseName = selectedExercise,
-            onBack = { currentScreen = "home" },
-            onModeSelected = { mode ->
-                // ✅ 모드에 따라 ExerciseCameraScreen 호출
-                currentScreen = when (mode) {
-                    "교정" -> "camera_correction"
-                    "기록" -> "camera_record"
-                    "경쟁" -> "camera_competition"
-                    else -> "home"
-                }
+        // --- 1. 인증 그래프 (로그인, 회원가입 등) ---
+        navigation(
+            startDestination = AppRoutes.START,
+            route = AppRoutes.AUTH_GRAPH
+        ) {
+            composable(AppRoutes.START) {
+                StartScreen(
+                    onLogin = {
+                        // "home"으로 이동하되, "auth_graph" 스택은 모두 제거
+                        navController.navigate(AppRoutes.HOME) {
+                            popUpTo(AppRoutes.AUTH_GRAPH) { inclusive = true }
+                        }
+                    },
+                    onSignup = { navController.navigate(AppRoutes.SIGNUP) },
+                    onFindId = { navController.navigate(AppRoutes.FIND_ID) },
+                    onChangePassword = { navController.navigate(AppRoutes.CHANGE_PASSWORD) }
+                )
             }
-        )
+            // "뒤로가기" 버튼이 popBackStack을 호출하도록 연결
+            composable(AppRoutes.SIGNUP) { SignupScreen(onBack = { navController.popBackStack() }) }
+            composable(AppRoutes.FIND_ID) { FindIdScreen(onBack = { navController.popBackStack() }) }
+            composable(AppRoutes.CHANGE_PASSWORD) { ChangePasswordScreen(onBack = { navController.popBackStack() }) }
+        }
 
-        // ✅ 카메라 화면 연결
-        "camera_correction" -> ExerciseCameraScreen(
-            exerciseName = selectedExercise,
-            exerciseType = "교정",
-            onNavigateBack = { currentScreen = "exerciseDetail" }
-        )
+        // --- 2. 메인 앱 화면 (인증 완료 후) ---
 
-        "camera_record" -> ExerciseCameraScreen(
-            exerciseName = selectedExercise,
-            exerciseType = "기록",
-            onNavigateBack = { currentScreen = "exerciseDetail" }
-        )
+        // "home" 경로: 기존 HomeScreen Composable을 표시
+        composable(AppRoutes.HOME) {
+            // 기존 FitnessApp이 관리하던 'selectedTab' 상태를 여기서 관리
+            var selectedTab by remember { mutableStateOf(0) }
 
-        "camera_competition" -> ExerciseCameraScreen(
-            exerciseName = selectedExercise,
-            exerciseType = "경쟁",
-            onNavigateBack = { currentScreen = "exerciseDetail" }
-        )
+            HomeScreen(
+                selectedTab = selectedTab,
+                onTabSelected = { tabIndex -> selectedTab = tabIndex },
+                onExerciseClick = { exerciseName ->
+                    // "운동 상세" 화면으로 이동
+                    navController.navigate("${AppRoutes.EXERCISE_DETAIL_BASE}/$exerciseName")
+                },
+                onLogout = {
+                    // 로그아웃 시 "인증" 화면으로 이동 (home 스택은 제거)
+                    navController.navigate(AppRoutes.AUTH_GRAPH) {
+                        popUpTo(AppRoutes.HOME) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // "exerciseDetail" 경로
+        composable(
+            route = AppRoutes.EXERCISE_DETAIL_ROUTE,
+            arguments = listOf(navArgument("exerciseName") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val exerciseName = backStackEntry.arguments?.getString("exerciseName") ?: ""
+
+            ExerciseDetailScreen(
+                exerciseName = exerciseName,
+                onBack = { navController.popBackStack() }, // ✅ 뒤로가기 -> HOME
+                onModeSelected = { modeString -> // "교정", "기록", "경쟁" 문자열
+                    val modeId = when (modeString) {
+                        "기록" -> "record"
+                        "경쟁" -> "competition"
+                        else -> "correction"
+                    }
+                    navController.navigate("${AppRoutes.EXERCISE_CAMERA_BASE}/$exerciseName/$modeId")
+                }
+            )
+        }
+
+        // "exerciseCamera" 경로
+        composable(
+            route = AppRoutes.EXERCISE_CAMERA_ROUTE,
+            arguments = listOf(
+                navArgument("exerciseName") { type = NavType.StringType },
+                navArgument("modeId") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val exerciseName = backStackEntry.arguments?.getString("exerciseName") ?: ""
+            val modeId = backStackEntry.arguments?.getString("modeId") ?: "correction"
+
+            // ExerciseCameraScreen이 "교정", "기록" 등 문자열을 받으므로 변환
+            val exerciseType = when (modeId) {
+                "record" -> "기록"
+                "competition" -> "경쟁"
+                else -> "교정"
+            }
+
+            ExerciseCameraScreen(
+                exerciseName = exerciseName,
+                exerciseType = exerciseType, // ⭐️ 기존 코드와 동일하게 String 전달
+                onNavigateBack = { navController.popBackStack() } // ✅ 뒤로가기 -> Detail
+            )
+        }
     }
 }
 
+
+/**
+ * ⭐️ 3. [유지] 기존 Preview 코드
+ * 이 코드도 제공해주신 파일의 내용과 동일합니다. (수정 없음)
+ */
 @Preview(showBackground = true)
 @Composable
 fun PreviewExerciseListTab() {
@@ -181,6 +237,7 @@ fun PreviewHomeTab() {
     }
 }
 
+// ... (나머지 Preview들도 동일하게 유지) ...
 @Preview(showBackground = true)
 @Composable
 fun PreviewMileageTab() {
