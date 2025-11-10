@@ -398,3 +398,13 @@ data class ExerciseRecord(
     val datetime: String,
     val hasVideo: Boolean = false
 )
+
+
+data class RecordCreateRequest(
+    val user_exercise_id: Long,      // 예: 92
+    val started_at: String,          // "yyyy-MM-dd HH:mm:ss"
+    val total_duration_sec: Long,    // 예: 290
+    val total_count: Int,            // 예: 20
+    val avg_accuracy: Double,        // 예: 85.5 (퍼센트)
+    val save_path: String?           // 예: ".../videos/1.mp4"
+)

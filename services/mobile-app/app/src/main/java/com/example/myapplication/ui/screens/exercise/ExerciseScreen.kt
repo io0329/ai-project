@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -202,9 +205,14 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    expandedCategory = if (expandedCategory == category) null else category
-                                }
+                                .clickable(
+                                    // V V V 이 3줄을 다시 추가하세요 V V V
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = rememberRipple(bounded = true),
+                                    onClick = {
+                                        expandedCategory = if (expandedCategory == category) null else category
+                                    }
+                                )
                                 .background(
                                     categoryColors[category]?.copy(alpha = 0.15f) ?: Color.Gray.copy(alpha = 0.15f)
                                 )

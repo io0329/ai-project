@@ -30,6 +30,7 @@ import com.example.myapplication.analysis.CameraAnalyzer
 import com.example.myapplication.analysis.counting.RepCounterFactory
 import com.example.myapplication.analysis.feedback.PoseClassifier
 import com.example.myapplication.ui.screens.exercise.PoseFeedback
+import java.io.File
 import java.util.concurrent.Executors
 
 // ===============================
@@ -55,6 +56,7 @@ fun CameraSurface(
     shouldRecord: Boolean = true,
     onResult: (PoseFeedback, Boolean, String?) -> Unit,
     onProvideHandle: (CameraHandle) -> Unit, // ← 추가
+    onRecordingStarted: (File?) -> Unit
 ) {
     val context = LocalContext.current
     val previewView = remember { PreviewView(context) }
@@ -69,6 +71,9 @@ fun CameraSurface(
     val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
     val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
     val onResultRef by rememberUpdatedState(onResult)
+
+    // ⭐️ 2. onRecordingStarted도 rememberUpdatedState로 감싸줍니다.
+    val onRecordingStartedRef by rememberUpdatedState(onRecordingStarted)
     val cameraAnalyzer = remember(context, repCounter, poseClassifier) {
         CameraAnalyzer(context, repCounter, poseClassifier) { _, count, result ->
             val feedback = PoseFeedback(count, result.feedbackMessages, result.accuracy)
@@ -116,6 +121,10 @@ fun CameraSurface(
 
                 if (shouldRecord && recording == null && videoCapture != null) {
                     val (outFile, opts) = MediaRepository.prepareCameraXFileOutput(ctx, exerciseName)
+
+                    // ⭐️ 3. (핵심) 여기서 파일 정보를 ExerciseCameraScreen으로 전달합니다.
+                    onRecordingStartedRef(outFile)
+
                     recording = videoCapture.output
                         .prepareRecording(ctx, opts)
                         .start(ContextCompat.getMainExecutor(ctx)) { ev ->

@@ -120,4 +120,5 @@ dependencies {
 
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("com.google.accompanist:accompanist-permissions:0.36.0")
+    implementation("androidx.navigation:navigation-compose:2.7.7")
 }

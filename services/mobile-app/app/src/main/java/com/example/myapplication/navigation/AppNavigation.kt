@@ -138,6 +138,7 @@ fun FitnessApp() {
         "camera" -> ExerciseCameraScreen(
             exerciseName = selectedExercise,
             exerciseMode = selectedMode ?: ExerciseMode.Correct,      // Correct / Record / Competition
+            userExerciseId = 92L,
             onNavigateBack = { currentScreen = "exerciseDetail" }
         )
     }

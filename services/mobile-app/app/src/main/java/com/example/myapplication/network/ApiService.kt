@@ -82,6 +82,12 @@ interface ApiService {
         @Query("page") page: Int? = null
     ): ExerciseListResponse
 
+    @POST("api/users/me/records")
+    suspend fun createRecord(
+        @Header("Authorization") token: String,
+        @Body request: RecordCreateRequest
+    ): ApiResponse<Unit>
+
     // ==================== 마일리지 ====================
 
     @GET("api/users/me/mileage")
