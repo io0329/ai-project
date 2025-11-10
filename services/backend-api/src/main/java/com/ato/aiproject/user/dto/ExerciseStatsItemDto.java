@@ -16,5 +16,7 @@ import java.math.BigDecimal;
 public class ExerciseStatsItemDto {
     private String date;  // 날짜 (yyyy-MM-dd)
     private BigDecimal avg_accuracy;  // 평균 정확도
+    private Integer total_count;  // 총 운동 횟수
+    private Integer total_duration_sec;  // 총 운동 시간 (초)
 }
 
