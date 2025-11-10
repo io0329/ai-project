@@ -92,13 +92,25 @@ public class StatService {
                     userExerciseIds, startDate);
         }
         
-        // 5. 날짜별 평균 정확도 계산
+        // 5. 날짜별 통계 데이터 수집
         Map<LocalDate, List<BigDecimal>> dateAccuracyMap = new HashMap<>();
+        Map<LocalDate, Integer> dateTotalCountMap = new HashMap<>();
+        Map<LocalDate, Integer> dateTotalDurationMap = new HashMap<>();
         
         for (ExerciseSet exerciseSet : exerciseSets) {
             LocalDate date = exerciseSet.getStartedAt().toLocalDate();
+            
+            // 정확도 수집
             dateAccuracyMap.computeIfAbsent(date, k -> new ArrayList<>())
                     .add(exerciseSet.getAvgAccuracy());
+            
+            // 총 운동 횟수 수집
+            dateTotalCountMap.put(date, 
+                    dateTotalCountMap.getOrDefault(date, 0) + exerciseSet.getTotalCount());
+            
+            // 총 운동 시간 수집
+            dateTotalDurationMap.put(date, 
+                    dateTotalDurationMap.getOrDefault(date, 0) + exerciseSet.getTotalDurationSec());
         }
         
         // 6. 통계 데이터 생성
@@ -127,6 +139,8 @@ public class StatService {
             statsData.add(ExerciseStatsItemDto.builder()
                     .date(currentDate.format(DATE_FORMATTER))
                     .avg_accuracy(avgAccuracy)
+                    .total_count(dateTotalCountMap.getOrDefault(currentDate, 0))
+                    .total_duration_sec(dateTotalDurationMap.getOrDefault(currentDate, 0))
                     .build());
             
             currentDate = currentDate.plusDays(1);
@@ -152,6 +166,8 @@ public class StatService {
             statsData.add(ExerciseStatsItemDto.builder()
                     .date(currentDate.format(DATE_FORMATTER))
                     .avg_accuracy(BigDecimal.ZERO)
+                    .total_count(0)
+                    .total_duration_sec(0)
                     .build());
             
             currentDate = currentDate.plusDays(1);
