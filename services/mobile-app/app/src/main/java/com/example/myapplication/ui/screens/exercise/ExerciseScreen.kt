@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,15 +61,12 @@ import com.example.myapplication.ui.theme.AccentOrange
 import com.example.myapplication.ui.theme.AccentYellow
 import com.example.myapplication.ui.theme.LightGray
 import com.example.myapplication.ui.theme.PrimaryBlue
-import com.example.myapplication.data.ExerciseDetail
 import com.example.myapplication.data.ExerciseDetailRepository
-import androidx.compose.foundation.lazy.LazyColumn
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import com.example.myapplication.R
 
 // ✅ Document 9의 UI + Document 10의 API 방식
 @Composable
@@ -205,9 +205,14 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    expandedCategory = if (expandedCategory == category) null else category
-                                }
+                                .clickable(
+                                    // V V V 이 3줄을 다시 추가하세요 V V V
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = rememberRipple(bounded = true),
+                                    onClick = {
+                                        expandedCategory = if (expandedCategory == category) null else category
+                                    }
+                                )
                                 .background(
                                     categoryColors[category]?.copy(alpha = 0.15f) ?: Color.Gray.copy(alpha = 0.15f)
                                 )
@@ -548,7 +553,7 @@ fun CompetitionVideoSelectScreen(
 fun ExerciseDetailScreen(
     exerciseName: String,
     onBack: () -> Unit,
-    onModeSelected: (String) -> Unit
+    onModeSelected: (ExerciseMode) -> Unit
 ) {
     var showModeDialog by remember { mutableStateOf(false) }
     val exerciseDetail = remember(exerciseName) {
@@ -977,7 +982,7 @@ fun ExerciseDetailScreen(
                     Button(
                         onClick = {
                             showModeDialog = false
-                            onModeSelected("교정")
+                            onModeSelected(ExerciseMode.Correct)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
@@ -987,7 +992,7 @@ fun ExerciseDetailScreen(
                     Button(
                         onClick = {
                             showModeDialog = false
-                            onModeSelected("기록")
+                            onModeSelected(ExerciseMode.Record)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
@@ -997,7 +1002,7 @@ fun ExerciseDetailScreen(
                     Button(
                         onClick = {
                             showModeDialog = false
-                            onModeSelected("경쟁")
+                            onModeSelected(ExerciseMode.Competition)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
@@ -1329,7 +1334,7 @@ fun PreviewExerciseDetailScreen() {
         ExerciseDetailScreen(
             exerciseName = "스탠딩 니업",
             onBack = {},
-            onModeSelected = {}
+            onModeSelected = { _: ExerciseMode -> }
         )
     }
 }

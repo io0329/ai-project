@@ -1,395 +1,307 @@
 package com.example.myapplication.ui.screens.exercise
 
-import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.Log
-import android.util.Size
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Image
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import com.example.myapplication.analysis.CameraAnalyzer
-import com.example.myapplication.analysis.counting.RepCounterFactory
-import com.example.myapplication.analysis.feedback.PoseClassifier
-import com.example.myapplication.analysis.ui.PoseOverlay
-import com.google.mlkit.vision.pose.Pose
-import kotlinx.coroutines.delay
-import java.util.concurrent.Executors
-// ⭐️ 1. TTSManager 임포트 (경로 확인 필수)
-import com.example.myapplication.utils.TTSManager
+import com.example.myapplication.ui.screens.exercise.panels.*
+import com.example.myapplication.network.RetrofitClient
+import com.example.myapplication.data.RecordCreateRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+data class PoseFeedback(
+    val repCount: Int = 0,
+    val feedbackList: List<String> = emptyList(),
+    val accuracy: Float = 0f // 0~100(%). 0~1 스케일이면 아래 전송 시 *100 하세요.
+)
+
+fun panelFor(mode: ExerciseMode, latestVideoUri: Uri?): ContentPanel =
+    when (mode) {
+        ExerciseMode.Correct     -> CorrectContentPanel()
+        ExerciseMode.Record      -> RecordContentPanel()
+        ExerciseMode.Competition -> CompetitionContentPanel(latestVideoUri)
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseCameraScreen(
     exerciseName: String,
-    exerciseType: String, // "교정", "기록", "경쟁", "test" 중 하나
+    exerciseMode: ExerciseMode,
+    userExerciseId: Long,              // 서버로 보낼 운동 ID
     onNavigateBack: () -> Unit
 ) {
+    LockScreenOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()        // ✅ 이 scope를 performBackAndPost로 전달
 
-    val activity = context as? ComponentActivity
-    DisposableEffect(Unit) {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    var feedback by remember { mutableStateOf(PoseFeedback()) }
+    var showResultDialog by remember { mutableStateOf(false) }
+    var startTime by remember { mutableStateOf<Long?>(null) }
+    var playTimeInSeconds by remember { mutableStateOf(0L) }
+    var savedVideoFile by remember { mutableStateOf<File?>(null) }
+
+    var cameraHandle by remember { mutableStateOf<CameraHandle?>(null) }
+    var exiting by remember { mutableStateOf(false) }
+
+    var shouldRecord by remember { mutableStateOf(false) }
+    var askRecordDialog by remember { mutableStateOf(false) }
+
+    var pickedVideoUri by remember { mutableStateOf<Uri?>(null) }
+    var askLoadDialog by remember { mutableStateOf(false) }
+
+    // 진입 시 팝업 상태 세팅
+    LaunchedEffect(exerciseMode) {
+        if (exerciseMode is ExerciseMode.Record || exerciseMode is ExerciseMode.Competition) {
+            askRecordDialog = true
+        } else {
+            shouldRecord = false
+        }
+        if (exerciseMode is ExerciseMode.Competition) {
+            askLoadDialog = true
+        } else {
+            pickedVideoUri = null
+        }
     }
 
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
+    // 저장 여부 팝업
+    if (askRecordDialog) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("영상 저장할까요?") },
+            text = { Text("현재 세션을 영상으로 저장할지 선택하세요.") },
+            confirmButton = { TextButton({ shouldRecord = true; askRecordDialog = false }) { Text("예, 저장") } },
+            dismissButton  = { TextButton({ shouldRecord = false; askRecordDialog = false }) { Text("아니오") } }
         )
     }
 
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { granted ->
-            hasCameraPermission = granted
-        }
-    )
-
-    LaunchedEffect(key1 = true) {
-        if (!hasCameraPermission) {
-            launcher.launch(Manifest.permission.CAMERA)
-        }
+    // 경쟁 모드: 기존 영상 불러오기 팝업
+    if (askLoadDialog) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("기존 영상 불러오기") },
+            text = { Text("경쟁 모드입니다. 기존 영상을 불러와 비교하시겠어요?") },
+            confirmButton = {
+                TextButton({
+                    askLoadDialog = false
+                    val all = MediaRepository.listVideos(context)
+                    val filtered = all.filter { it.name.startsWith(exerciseName.lowercase()) }
+                    if (filtered.isNotEmpty()) pickedVideoUri = Uri.fromFile(filtered.first())
+                    else Toast.makeText(context, "해당 운동의 저장된 영상이 없습니다.", Toast.LENGTH_SHORT).show()
+                }) { Text("예, 불러오기") }
+            },
+            dismissButton = { TextButton({ askLoadDialog = false }) { Text("아니오") } }
+        )
     }
 
-    var detectedPose by remember { mutableStateOf<Pose?>(null) }
-    var repCount by remember { mutableStateOf(0) }
-    var feedbackList by remember { mutableStateOf(emptyList<String>()) }
-    var accuracy by remember { mutableFloatStateOf(0f) }
-
-    val targetResolution = remember { Size(480, 640) } // 세로 버퍼 기준
-
-    val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
-    val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
-
-    val cameraAnalyzer = remember(context, repCounter, poseClassifier) {
-        CameraAnalyzer(
-            context,
-            repCounter,
-            poseClassifier,
-            onPoseAnalyzed = { pose, count, result ->
-                detectedPose = pose
-                repCount = count
-                if (result.feedbackMessages.isNotEmpty()) {
-                    feedbackList = result.feedbackMessages
-                    accuracy = result.accuracy
-                }
+    // 두 팝업이 모두 닫힌 뒤 최초 1회 타이머 시작
+    if (!askRecordDialog && !askLoadDialog) {
+        LaunchedEffect(askRecordDialog, askLoadDialog) {
+            if (!askRecordDialog && !askLoadDialog && startTime == null) {
+                startTime = System.currentTimeMillis()
             }
-        )
-    }
+        }
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // --- 1. 왼쪽 카메라 영역 ---
-        Box(modifier = Modifier.weight(1f)
-            .fillMaxHeight()
-            .background(Color.DarkGray)
-        ) {
-            if (hasCameraPermission) {
-                AndroidView(
-                    factory = { ctx ->
-                        val previewView = PreviewView(ctx)
-                        previewView.scaleType = PreviewView.ScaleType.FIT_CENTER
-                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-
-                        cameraProviderFuture.addListener({
-                            val cameraProvider = cameraProviderFuture.get()
-
-                            val preview = Preview.Builder()
-                                .setTargetResolution(targetResolution)
-                                .build().also {
-                                    it.setSurfaceProvider(previewView.surfaceProvider)
-                                }
-
-                            val imageAnalysis = ImageAnalysis.Builder()
-                                .setTargetResolution(targetResolution)
-                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                .build()
-                                .also {
-                                    it.setAnalyzer(Executors.newSingleThreadExecutor(), cameraAnalyzer)
-                                }
-
-                            val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
-
-                            try {
-                                cameraProvider.unbindAll()
-                                cameraProvider.bindToLifecycle(
-                                    lifecycleOwner,
-                                    cameraSelector,
-                                    preview,
-                                    imageAnalysis
-                                )
-                            } catch (e: Exception) {
-                                Log.e("ExerciseCameraScreen", "카메라 바인딩 실패", e)
-                            }
-                        }, ContextCompat.getMainExecutor(ctx))
-
-                        previewView
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                detectedPose?.let { pose ->
-                    PoseOverlay(
-                        pose = pose,
-                        imageWidth = targetResolution.height, // 640 (가로)
-                        imageHeight = targetResolution.width,  // 480 (세로)
-                        isFlipped = true,
-                        modifier = Modifier.fillMaxSize()
+        Box(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // 카메라
+                Box(Modifier.weight(1f)) {
+                    CameraSurface(
+                        exerciseName = exerciseName,
+                        shouldRecord = shouldRecord,
+                        onResult = { fb, isError, msg ->
+                            if (isError) Log.e("CameraSurface", msg ?: "Unknown")
+                            else feedback = fb
+                        },
+                        onProvideHandle = { handle -> cameraHandle = handle },
+                        onRecordingStarted = { file -> savedVideoFile = file }
                     )
                 }
 
-                DisposableEffect(lifecycleOwner) {
-                    onDispose {
-                        cameraAnalyzer.stop()
-                    }
+                // 우측 패널
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(vertical = 16.dp, horizontal = 8.dp)
+                        .background(Color(0xFF111111), shape = MaterialTheme.shapes.medium)
+                ) {
+                    panelFor(exerciseMode, pickedVideoUri).run(exerciseName, feedback)
                 }
-
-            } else {
-                Text("카메라 권한이 필요합니다.", modifier = Modifier.align(Alignment.Center))
             }
 
-            Button(
-                onClick = onNavigateBack,
+            // 뒤로가기 버튼
+            IconButton(
+                onClick = {
+                    performBackAndPost(
+                        scope = scope,                       // ✅ 전달
+                        context = context,
+                        exiting = exiting,
+                        setExiting = { exiting = it },
+                        cameraHandle = cameraHandle,
+                        startTime = startTime,
+                        setPlayTime = { playTimeInSeconds = it },
+                        feedback = feedback,
+                        shouldRecord = shouldRecord,
+                        savedVideoFile = savedVideoFile,
+                        exerciseMode = exerciseMode,
+                        userExerciseId = userExerciseId,
+                        onShowResult = { showResultDialog = true },
+                        onNavigateBack = onNavigateBack
+                    )
+                },
                 modifier = Modifier
-                    .padding(16.dp)
                     .align(Alignment.TopStart)
+                    .padding(12.dp)
+                    .size(40.dp)
+                    .background(Color(0x55000000), shape = MaterialTheme.shapes.small)
             ) {
-                Text("뒤로")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로", tint = Color.White)
             }
         }
+    }
 
-        // --- 2. 오른쪽 패널 영역 (모드 선택) ---
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(vertical = 16.dp, horizontal = 8.dp)
-                .background(Color(0xFF111111))
-        ) {
-            when (exerciseType) {
-                // ⬇️ [수정됨] "test"와 "교정" 모드를 CorrectPanel로 통합
-                "test", "교정" -> CorrectPanel(
-                    exerciseName = exerciseName,
-                    repCount = repCount,
-                    accuracy = accuracy,
-                    feedbackList = feedbackList
+    // 결과 다이얼로그
+    if (showResultDialog) {
+        val minutes = playTimeInSeconds / 60
+        val seconds = playTimeInSeconds % 60
+        val playTimeFormatted = String.format("%02d:%02d", minutes, seconds)
+
+        val savePathMessage = when {
+            shouldRecord && savedVideoFile != null -> savedVideoFile?.absolutePath ?: "저장 실패"
+            shouldRecord                            -> "오류: 저장 경로를 가져오지 못했습니다."
+            else                                    -> "저장 안 함"
+        }
+
+        AlertDialog(
+            onDismissRequest = { showResultDialog = false; onNavigateBack() },
+            title = { Text("운동 결과") },
+            text = {
+                Column {
+                    Text("총 횟수: ${feedback.repCount}회")
+                    Text("평균 정확도: ${String.format("%.1f", feedback.accuracy)}%")
+                    Text("운동 시간: $playTimeFormatted")
+                    Spacer(Modifier.height(16.dp))
+                    Text("저장 경로:", fontWeight = FontWeight.Bold)
+                    Text(savePathMessage, fontSize = 12.sp, color = Color.Gray)
+                }
+            },
+            confirmButton = { TextButton({ showResultDialog = false; onNavigateBack() }) { Text("확인") } }
+        )
+    }
+}
+
+/** 뒤로가기 + 서버 전송 */
+private fun performBackAndPost(
+    scope: CoroutineScope,                 // ✅ Compose에서 받은 CoroutineScope 전달
+    context: Context,
+    exiting: Boolean,
+    setExiting: (Boolean) -> Unit,
+    cameraHandle: CameraHandle?,
+    startTime: Long?,
+    setPlayTime: (Long) -> Unit,
+    feedback: PoseFeedback,
+    shouldRecord: Boolean,
+    savedVideoFile: File?,
+    exerciseMode: ExerciseMode,
+    userExerciseId: Long,
+    onShowResult: () -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    if (exiting) return
+    setExiting(true)
+
+    // 카메라 자원 정리
+    try { cameraHandle?.stopRecording() } catch (_: Throwable) {}
+    try { cameraHandle?.release() } catch (_: Throwable) {}
+
+    // 시간 계산
+    val base = startTime ?: System.currentTimeMillis()
+    val durationSec = (System.currentTimeMillis() - base) / 1000
+    setPlayTime(durationSec)
+
+    // 서버 전송
+    scope.launch {
+        val startedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base))
+
+        val avgAccPercent = feedback.accuracy.toDouble()
+        // 0~1 스케일이면: val avgAccPercent = (feedback.accuracy * 100.0)
+
+        val request = RecordCreateRequest(
+            user_exercise_id = userExerciseId,
+            started_at = startedAt,
+            total_duration_sec = durationSec,
+            total_count = feedback.repCount,
+            avg_accuracy = avgAccPercent,
+            save_path = savedVideoFile?.absolutePath
+        )
+
+        try {
+            val token = RetrofitClient.accessToken
+            if (token.isNullOrBlank()) {
+                Toast.makeText(context, "토큰이 없어 기록 전송을 건너뜁니다.", Toast.LENGTH_SHORT).show()
+            } else {
+                val resp = RetrofitClient.apiService.createRecord(
+                    token = "Bearer $token",
+                    request = request
                 )
-
-                "기록" -> RecordPanel()             // ⬅️ "기록" 모드
-                "경쟁" -> CompetitionPanel()           // ⬅️ "경쟁" 모드
-                else -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("선택된 모드가 없습니다", color = Color.White)
-                    }
+                if (!resp.success) {
+                    Toast.makeText(context, "기록 저장 실패: ${resp.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        } catch (e: Exception) {
+            Toast.makeText(context, "기록 저장 오류: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    // 모드별 결과/종료
+    when (exerciseMode) {
+        ExerciseMode.Record,
+        ExerciseMode.Competition  -> onShowResult()
+        ExerciseMode.Correct -> onNavigateBack()
     }
 }
 
-// -------------------------------------------------
-// ⬇️ [삭제됨] TestPanel Composable 함수가 여기서 삭제되었습니다.
-// -------------------------------------------------
+/* 화면 고정 유틸 */
 
-
-// -------------------------------------------------
-// ⬇️ "교정" 패널 (피드백 + 이미지)
-// -------------------------------------------------
 @Composable
-fun CorrectPanel(
-    exerciseName: String,
-    // 1. 피드백/카운트 파라미터 추가
-    repCount: Int,
-    accuracy: Float,
-    feedbackList: List<String>,
-    intervalMs: Long = 300L
-) {
-    // 2. TTS 로직 (TestPanel에서 가져옴)
+fun LockScreenOrientation(orientation: Int) {
     val context = LocalContext.current
-    val ttsManager = remember { TTSManager(context) }
-    var lastSpokenFeedback by remember { mutableStateOf("") }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            ttsManager.shutdown()
-        }
-    }
-
-    LaunchedEffect(feedbackList) {
-        val feedbackToSpeak = feedbackList.joinToString(". ")
-        if (feedbackToSpeak.isNotEmpty() && feedbackToSpeak != "완벽한 자세입니다!" && feedbackToSpeak != lastSpokenFeedback) {
-            ttsManager.speak(feedbackToSpeak)
-            lastSpokenFeedback = feedbackToSpeak
-        }
-    }
-
-    // 3. 기존 이미지 로드 로직 (그대로 사용)
-    val assetManager = context.assets
-    val guide_path = "exercises/guides/$exerciseName"
-
-    val imageFiles = remember(guide_path) {
-        try {
-            assetManager.list(guide_path)?.sorted()?.toList() ?: emptyList()
-        } catch (e: Exception) {
-            Log.e("CorrectPanel", "Assets 폴더($guide_path)를 찾을 수 없습니다.", e)
-            emptyList()
-        }
-    }
-    var currentIndex by remember { mutableIntStateOf(0) }
-
-    fun loadImage(index: Int): ImageBitmap? {
-        return try {
-            val fileName = imageFiles[index]
-            assetManager.open("$guide_path/$fileName").use { input ->
-                BitmapFactory.decodeStream(input).asImageBitmap()
-            }
-        } catch (e: Exception) {
-            val failedFileName = imageFiles.getOrNull(index) ?: "알 수 없는 파일 (인덱스: $index)"
-            Log.e("CorrectPanel", "이미지 로딩 실패: $failedFileName (경로: $guide_path)", e)
-            null
-        }
-    }
-
-    val currentImage = remember(currentIndex, imageFiles) {
-        if (imageFiles.isNotEmpty()) loadImage(currentIndex) else null
-    }
-
-    LaunchedEffect(imageFiles) {
-        if (imageFiles.size >= 2) {
-            while (true) {
-                delay(intervalMs)
-                currentIndex = (currentIndex + 1) % imageFiles.size
-            }
-        }
-    }
-
-    // 4. UI 레이아웃 수정 (Column + Scroll)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()), // 스크롤 가능하도록
-        horizontalAlignment = Alignment.CenterHorizontally // 중앙 정렬
-    ) {
-        // 4a. 피드백 UI (TestPanel에서 가져옴)
-        Text(
-            text = "COUNT: $repCount",
-            color = Color.White,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        val accuracyPercent = (accuracy * 100).toInt()
-        Text(
-            text = "정확도: $accuracyPercent%",
-            color = if (accuracyPercent >= 80) Color.Green else if (accuracyPercent >= 50) Color.Yellow else Color.Red,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 16.dp)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 피드백 리스트 (가장 중요한 피드백만 표시하거나, 스크롤 영역에 모두 표시)
-        feedbackList.forEach { feedback ->
-            Text(
-                text = feedback,
-                color = Color.Red,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp)) // 피드백과 이미지 사이 간격
-
-        // 4b. 기존 이미지 UI
-        if (currentImage != null) {
-            Image(
-                bitmap = currentImage,
-                contentDescription = "Guide Image",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16 / 9f) // 가로세로 비율 유지
-            )
-        } else {
-            Text("가이드 이미지를 불러올 수 없습니다.", color = Color.White)
-        }
+    DisposableEffect(context) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose {}
+        val original = activity.requestedOrientation
+        if (original != orientation) activity.requestedOrientation = orientation
+        onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 }
 
-
-/**
- * 모드 3: "기록" (임시 텍스트)
- */
-@Composable
-fun RecordPanel() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("기록 모드", color = Color.White, fontSize = 24.sp)
-        Text("• (TODO) 포즈 검출 및 영상 녹화", color = Color.Red)
-    }
-}
-/**
- * 모드 4: "경쟁" (임시 텍스트)
- */
-@Composable
-fun CompetitionPanel() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("경쟁 모드", color = Color.White, fontSize = 24.sp)
-        Text("• (TODO) 포즈 검출 및 상대방과 비교", color = Color.Blue)
-    }
+fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
