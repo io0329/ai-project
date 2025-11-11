@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -13,6 +15,7 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +62,13 @@ fun CameraSurface(
     onRecordingStarted: (File?) -> Unit
 ) {
     val context = LocalContext.current
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply {
+            // ⭐️ 1. 여기에 scaleType을 설정합니다.
+            // 뷰 크기에 맞춰 콘텐츠를 조절합니다. (비율 문제 해결)
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+        }
+    }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
@@ -148,7 +157,7 @@ fun CameraSurface(
 
 
     AndroidView(
-        modifier = Modifier,
+        modifier = Modifier.fillMaxSize(), // ⭐️ 2. 이 부분이 fillMaxSize여야 합니다.
         factory = { previewView }
     )
 }

@@ -98,28 +98,6 @@ fun CorrectPanel(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 카운트
-        Text(
-            text = "COUNT: ${feedback.repCount}",
-            color = Color.White,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        // 정확도
-        val accuracyPercent = (feedback.accuracy * 100).toInt().coerceIn(0, 100)
-        Text(
-            text = "정확도: $accuracyPercent%",
-            color = when {
-                accuracyPercent >= 80 -> Color(0xFF4CAF50) // Green
-                accuracyPercent >= 50 -> Color(0xFFFFC107) // Amber
-                else -> Color(0xFFF44336)                 // Red
-            },
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 16.dp)
-        )
-
-        Spacer(Modifier.height(16.dp))
 
         // 피드백
         if (feedback.feedbackList.isEmpty()) {

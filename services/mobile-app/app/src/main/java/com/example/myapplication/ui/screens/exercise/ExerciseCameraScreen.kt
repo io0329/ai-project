@@ -129,7 +129,6 @@ fun ExerciseCameraScreen(
         Box(Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxSize().background(Color.Black),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // (카메라 Box... onResult 로직 수정 없음)
                 Box(Modifier.weight(1f)) {
@@ -151,6 +150,7 @@ fun ExerciseCameraScreen(
                         onRecordingStarted = { file -> savedVideoFile = file }
                     )
                 }
+                Spacer(modifier = Modifier.width(16.dp))
                 // (우측 패널... 수정 없음)
                 Box(
                     modifier = Modifier
