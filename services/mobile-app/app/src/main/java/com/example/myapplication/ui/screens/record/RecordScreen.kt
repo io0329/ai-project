@@ -602,6 +602,6 @@ private data class ExerciseItem(val id: Int, val name: String, val category: Str
 @Composable
 fun PreviewRecordTab() {
     MaterialTheme {
-        HomeScreen(selectedTab = 3, onTabSelected = {}, onExerciseClick = {}, onLogout = {})
+        HomeScreen(selectedTab = 3, onTabSelected = {}, onExerciseClick = {_,_ ->}, onLogout = {})
     }
 }

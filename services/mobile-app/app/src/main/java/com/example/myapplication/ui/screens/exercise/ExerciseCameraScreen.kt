@@ -30,13 +30,14 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.view.WindowManager
 
+// (PoseFeedback, panelFor 함수는 수정 없음)
 data class PoseFeedback(
     val repCount: Int = 0,
     val feedbackList: List<String> = emptyList(),
-    val accuracy: Float = 0f // 0~100(%). 0~1 스케일이면 아래 전송 시 *100 하세요.
+    val accuracy: Float = 0f
 )
-
 fun panelFor(mode: ExerciseMode, latestVideoUri: Uri?): ContentPanel =
     when (mode) {
         ExerciseMode.Correct     -> CorrectContentPanel()
@@ -49,18 +50,28 @@ fun panelFor(mode: ExerciseMode, latestVideoUri: Uri?): ContentPanel =
 fun ExerciseCameraScreen(
     exerciseName: String,
     exerciseMode: ExerciseMode,
-    userExerciseId: Long,              // 서버로 보낼 운동 ID
-    onNavigateBack: () -> Unit
+    userExerciseId: Long,
+    onNavigateBack: () -> Unit,
+    // ⭐️ 1. 파라미터 변경: (onShowResult) -> (onNavigateToResult)
+    onNavigateToResult: (reps: Int, accuracy: Float, time: Long, path: String?) -> Unit
 ) {
     LockScreenOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+    KeepScreenOn()
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()        // ✅ 이 scope를 performBackAndPost로 전달
+    val scope = rememberCoroutineScope()
 
-    var feedback by remember { mutableStateOf(PoseFeedback()) }
-    var showResultDialog by remember { mutableStateOf(false) }
+    var instantFeedback by remember { mutableStateOf(PoseFeedback()) }
+    val accuracyList = remember { mutableStateListOf<Float>() }
+    var lastRepCount by remember { mutableStateOf(0) }
+    var finalRepCount by remember { mutableStateOf(0) }
+    var finalAvgAccuracy by remember { mutableStateOf(0f) } // 0.0 ~ 1.0
+
+    // ⭐️ 2. showResultDialog 상태 변수 삭제
+    // var showResultDialog by remember { mutableStateOf(false) }
+
     var startTime by remember { mutableStateOf<Long?>(null) }
-    var playTimeInSeconds by remember { mutableStateOf(0L) }
+    var playTimeInSeconds by remember { mutableStateOf(0L) } // ⭐️ (주의) 이 변수는 performBackAndPost에서만 사용
     var savedVideoFile by remember { mutableStateOf<File?>(null) }
 
     var cameraHandle by remember { mutableStateOf<CameraHandle?>(null) }
@@ -72,21 +83,15 @@ fun ExerciseCameraScreen(
     var pickedVideoUri by remember { mutableStateOf<Uri?>(null) }
     var askLoadDialog by remember { mutableStateOf(false) }
 
-    // 진입 시 팝업 상태 세팅
+    // (팝업 로직... 수정 없음)
     LaunchedEffect(exerciseMode) {
         if (exerciseMode is ExerciseMode.Record || exerciseMode is ExerciseMode.Competition) {
             askRecordDialog = true
-        } else {
-            shouldRecord = false
-        }
+        } else { shouldRecord = false }
         if (exerciseMode is ExerciseMode.Competition) {
             askLoadDialog = true
-        } else {
-            pickedVideoUri = null
-        }
+        } else { pickedVideoUri = null }
     }
-
-    // 저장 여부 팝업
     if (askRecordDialog) {
         AlertDialog(
             onDismissRequest = {},
@@ -96,8 +101,6 @@ fun ExerciseCameraScreen(
             dismissButton  = { TextButton({ shouldRecord = false; askRecordDialog = false }) { Text("아니오") } }
         )
     }
-
-    // 경쟁 모드: 기존 영상 불러오기 팝업
     if (askLoadDialog) {
         AlertDialog(
             onDismissRequest = {},
@@ -116,7 +119,6 @@ fun ExerciseCameraScreen(
         )
     }
 
-    // 두 팝업이 모두 닫힌 뒤 최초 1회 타이머 시작
     if (!askRecordDialog && !askLoadDialog) {
         LaunchedEffect(askRecordDialog, askLoadDialog) {
             if (!askRecordDialog && !askLoadDialog && startTime == null) {
@@ -129,21 +131,27 @@ fun ExerciseCameraScreen(
                 modifier = Modifier.fillMaxSize().background(Color.Black),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 카메라
+                // (카메라 Box... onResult 로직 수정 없음)
                 Box(Modifier.weight(1f)) {
                     CameraSurface(
                         exerciseName = exerciseName,
                         shouldRecord = shouldRecord,
                         onResult = { fb, isError, msg ->
-                            if (isError) Log.e("CameraSurface", msg ?: "Unknown")
-                            else feedback = fb
+                            if (isError) {
+                                Log.e("CameraSurface", msg ?: "Unknown")
+                            } else {
+                                instantFeedback = fb
+                                if (fb.repCount > lastRepCount) {
+                                    accuracyList.add(fb.accuracy)
+                                    lastRepCount = fb.repCount
+                                }
+                            }
                         },
                         onProvideHandle = { handle -> cameraHandle = handle },
                         onRecordingStarted = { file -> savedVideoFile = file }
                     )
                 }
-
-                // 우측 패널
+                // (우측 패널... 수정 없음)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -151,27 +159,40 @@ fun ExerciseCameraScreen(
                         .padding(vertical = 16.dp, horizontal = 8.dp)
                         .background(Color(0xFF111111), shape = MaterialTheme.shapes.medium)
                 ) {
-                    panelFor(exerciseMode, pickedVideoUri).run(exerciseName, feedback)
+                    panelFor(exerciseMode, pickedVideoUri).run(exerciseName, instantFeedback)
                 }
             }
 
-            // 뒤로가기 버튼
+            // (뒤로가기 IconButton... onClick 수정 없음)
             IconButton(
                 onClick = {
+                    finalRepCount = instantFeedback.repCount
+                    finalAvgAccuracy = if (accuracyList.isNotEmpty()) {
+                        accuracyList.average().toFloat() // 0.0 ~ 1.0
+                    } else { 0f }
+
                     performBackAndPost(
-                        scope = scope,                       // ✅ 전달
+                        scope = scope,
                         context = context,
                         exiting = exiting,
                         setExiting = { exiting = it },
                         cameraHandle = cameraHandle,
                         startTime = startTime,
-                        setPlayTime = { playTimeInSeconds = it },
-                        feedback = feedback,
+
+                        // ⭐️ 3. setPlayTime 콜백 제거 (performBackAndPost 내부에서만 사용)
+                        // setPlayTime = { playTimeInSeconds = it },
+
+                        finalRepCount = finalRepCount,
+                        finalAvgAccuracy = finalAvgAccuracy,
+
                         shouldRecord = shouldRecord,
                         savedVideoFile = savedVideoFile,
                         exerciseMode = exerciseMode,
                         userExerciseId = userExerciseId,
-                        onShowResult = { showResultDialog = true },
+
+                        // ⭐️ 4. onShowResult -> onNavigateToResult로 변경
+                        onNavigateToResult = onNavigateToResult,
+
                         onNavigateBack = onNavigateBack
                     )
                 },
@@ -186,78 +207,55 @@ fun ExerciseCameraScreen(
         }
     }
 
-    // 결과 다이얼로그
-    if (showResultDialog) {
-        val minutes = playTimeInSeconds / 60
-        val seconds = playTimeInSeconds % 60
-        val playTimeFormatted = String.format("%02d:%02d", minutes, seconds)
-
-        val savePathMessage = when {
-            shouldRecord && savedVideoFile != null -> savedVideoFile?.absolutePath ?: "저장 실패"
-            shouldRecord                            -> "오류: 저장 경로를 가져오지 못했습니다."
-            else                                    -> "저장 안 함"
-        }
-
-        AlertDialog(
-            onDismissRequest = { showResultDialog = false; onNavigateBack() },
-            title = { Text("운동 결과") },
-            text = {
-                Column {
-                    Text("총 횟수: ${feedback.repCount}회")
-                    Text("평균 정확도: ${String.format("%.1f", feedback.accuracy)}%")
-                    Text("운동 시간: $playTimeFormatted")
-                    Spacer(Modifier.height(16.dp))
-                    Text("저장 경로:", fontWeight = FontWeight.Bold)
-                    Text(savePathMessage, fontSize = 12.sp, color = Color.Gray)
-                }
-            },
-            confirmButton = { TextButton({ showResultDialog = false; onNavigateBack() }) { Text("확인") } }
-        )
-    }
+    // ⭐️ 5. 'if (showResultDialog)' 블록 전체 삭제
+    // if (showResultDialog) { ... }
 }
 
 /** 뒤로가기 + 서버 전송 */
 private fun performBackAndPost(
-    scope: CoroutineScope,                 // ✅ Compose에서 받은 CoroutineScope 전달
+    scope: CoroutineScope,
     context: Context,
     exiting: Boolean,
     setExiting: (Boolean) -> Unit,
     cameraHandle: CameraHandle?,
     startTime: Long?,
-    setPlayTime: (Long) -> Unit,
-    feedback: PoseFeedback,
+
+    // ⭐️ 6. setPlayTime 파라미터 제거
+    // setPlayTime: (Long) -> Unit,
+
+    finalRepCount: Int,
+    finalAvgAccuracy: Float, // (0.0 ~ 1.0 스케일)
+
     shouldRecord: Boolean,
     savedVideoFile: File?,
     exerciseMode: ExerciseMode,
     userExerciseId: Long,
-    onShowResult: () -> Unit,
+
+    // ⭐️ 7. onShowResult -> onNavigateToResult로 변경
+    onNavigateToResult: (reps: Int, accuracy: Float, time: Long, path: String?) -> Unit,
+
     onNavigateBack: () -> Unit
 ) {
     if (exiting) return
     setExiting(true)
 
-    // 카메라 자원 정리
     try { cameraHandle?.stopRecording() } catch (_: Throwable) {}
     try { cameraHandle?.release() } catch (_: Throwable) {}
 
-    // 시간 계산
     val base = startTime ?: System.currentTimeMillis()
     val durationSec = (System.currentTimeMillis() - base) / 1000
-    setPlayTime(durationSec)
+    // setPlayTime(durationSec) // ⭐️ (제거)
 
-    // 서버 전송
+    // (서버 전송 로직... 수정 없음)
     scope.launch {
         val startedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base))
+        val avgAccPercent = (finalAvgAccuracy * 100.0) // 0-100 스케일
 
-        val avgAccPercent = feedback.accuracy.toDouble()
-        // 0~1 스케일이면: val avgAccPercent = (feedback.accuracy * 100.0)
-
-        // ExerciseCameraScreen.kt (이제 오류 없음)
         val request = RecordCreateRequest(
-            userExerciseId = userExerciseId,       // ✅ Long
+            userExerciseId = userExerciseId,
             startedAt = startedAt,
-            totalDurationSec = durationSec,        // ✅ Long
-            totalCount = feedback.repCount,
+            totalDurationSec = durationSec,
+            totalCount = finalRepCount,
             avgAccuracy = avgAccPercent,
             savePath = savedVideoFile?.absolutePath
         )
@@ -280,16 +278,30 @@ private fun performBackAndPost(
         }
     }
 
-    // 모드별 결과/종료
+    // ⭐️ 8. 모드별 결과/종료 로직 수정
     when (exerciseMode) {
         ExerciseMode.Record,
-        ExerciseMode.Competition  -> onShowResult()
+        ExerciseMode.Competition  -> {
+            // (경로 생성용) 저장 경로 문자열 준비
+            val savePathMessage = when {
+                shouldRecord && savedVideoFile != null -> savedVideoFile?.absolutePath
+                shouldRecord -> "저장 실패"
+                else -> null // "N/A" 대신 null을 전달 (ResultScreen에서 처리)
+            }
+
+            // 새 콜백 호출
+            onNavigateToResult(
+                finalRepCount,
+                (finalAvgAccuracy * 100.0).toFloat(), // 0-100 스케일
+                durationSec,
+                savePathMessage
+            )
+        }
         ExerciseMode.Correct -> onNavigateBack()
     }
 }
 
-/* 화면 고정 유틸 */
-
+/* 화면 고정 유틸 (수정 없음) */
 @Composable
 fun LockScreenOrientation(orientation: Int) {
     val context = LocalContext.current
@@ -298,6 +310,18 @@ fun LockScreenOrientation(orientation: Int) {
         val original = activity.requestedOrientation
         if (original != orientation) activity.requestedOrientation = orientation
         onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+}
+
+@Composable
+fun KeepScreenOn() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose {}
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 }
 

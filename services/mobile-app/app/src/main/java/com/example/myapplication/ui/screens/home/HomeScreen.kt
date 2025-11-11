@@ -571,7 +571,7 @@ fun PreviewHomeTab() {
         HomeScreen(
             selectedTab = 0,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_, _ ->},
             onLogout = {}
         )
     }

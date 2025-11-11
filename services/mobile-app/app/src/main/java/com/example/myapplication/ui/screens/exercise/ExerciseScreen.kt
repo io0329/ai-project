@@ -70,7 +70,8 @@ import androidx.compose.ui.layout.ContentScale
 
 // ✅ Document 9의 UI + Document 10의 API 방식
 @Composable
-fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> Unit) {
+fun ExerciseListTab(onExerciseClick: (String, Long?) -> Unit, // ⭐️ (String, Long?)으로 변경
+                    onTabSelected: (Int) -> Unit) {
     var expandedCategory by remember { mutableStateOf<String?>(null) }
     var exerciseList by remember { mutableStateOf<List<ExerciseData>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -256,7 +257,7 @@ fun ExerciseListTab(onExerciseClick: (String) -> Unit, onTabSelected: (Int) -> U
                                                 selectedLockedExercise = exercise.name
                                                 showLockedDialog = true
                                             } else {
-                                                onExerciseClick(exercise.name)
+                                                onExerciseClick(exercise.name, exercise.userExerciseId?.toLong())
                                             }
                                         },
                                         modifier = Modifier
@@ -1358,7 +1359,7 @@ fun PreviewExerciseListTab() {
         HomeScreen(
             selectedTab = 1,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_, _ ->},
             onLogout = {}
         )
     }

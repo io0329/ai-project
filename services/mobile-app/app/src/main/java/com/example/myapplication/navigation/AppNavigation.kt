@@ -30,17 +30,17 @@ import com.example.myapplication.ui.screens.mileage.*
 import com.example.myapplication.ui.screens.profile.*
 import com.example.myapplication.ui.screens.record.*
 import com.example.myapplication.ui.screens.exercise.ExerciseMode
-// ⭐️ import문이 더 필요하면 추가하세요. AppRoutes는 자동으로 임포트됩니다.
+import com.example.myapplication.ui.screens.result.ResultScreen // ⭐️ 1. ResultScreen 임포트
 
 /**
- * ⭐️ 1. [유지] 기존 HomeScreen Composable (수정 없음)
+ * HomeScreen (수정 없음)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    onExerciseClick: (String) -> Unit,
+    onExerciseClick: (String, Long?) -> Unit,
     onLogout: () -> Unit
 ) {
     val tabTitles = listOf("홈", "운동목록", "마일리지", "기록확인", "회원정보")
@@ -49,7 +49,6 @@ fun HomeScreen(
         topBar = { TopAppBar(title = { Text(tabTitles[selectedTab]) }) },
         bottomBar = {
             TabRow(selectedTabIndex = selectedTab) {
-                // (Tab 5개 내용은 동일)
                 Tab(selected = selectedTab == 0, onClick = { onTabSelected(0) }, icon = { Text("🏠", fontSize = 20.sp) }, text = { Text("홈", fontSize = 12.sp) })
                 Tab(selected = selectedTab == 1, onClick = { onTabSelected(1) }, icon = { Text("🏃", fontSize = 20.sp) }, text = { Text("운동목록", fontSize = 12.sp) })
                 Tab(selected = selectedTab == 2, onClick = { onTabSelected(2) }, icon = { Text("💰", fontSize = 20.sp) }, text = { Text("마일리지", fontSize = 12.sp) })
@@ -61,8 +60,13 @@ fun HomeScreen(
         Box(modifier = Modifier.padding(padding)) {
             when (selectedTab) {
                 0 -> HomeTab(onTabSelected = onTabSelected)
-                1 -> ExerciseListTab(onExerciseClick, onTabSelected)
-                2 -> MileageTab(onExerciseClick)
+                1 -> ExerciseListTab(
+                    onExerciseClick = { name, id -> onExerciseClick(name, id) },
+                    onTabSelected = onTabSelected
+                )
+                2 -> MileageTab(
+                    onExerciseClick = { name, id -> onExerciseClick(name, id) }
+                )
                 3 -> RecordTab()
                 4 -> ProfileTab(onLogout)
             }
@@ -71,19 +75,17 @@ fun HomeScreen(
 }
 
 /**
- * ⭐️ 2. [교체] 기존 FitnessApp 함수를 삭제하고 AppNavHost로 교체
- * (MainActivity에서 이 함수를 호출합니다)
+ * AppNavHost
  */
 @Composable
 fun AppNavHost(navController: NavHostController) {
 
-    // AppRoutes에 정의된 경로를 사용합니다.
     NavHost(
         navController = navController,
-        startDestination = AppRoutes.AUTH_GRAPH // 1. 앱의 시작점은 "인증"
+        startDestination = AppRoutes.AUTH_GRAPH
     ) {
 
-        // --- 1. 인증 그래프 (로그인, 회원가입 등) ---
+        // --- 1. 인증 그래프 (수정 없음) ---
         navigation(
             startDestination = AppRoutes.START,
             route = AppRoutes.AUTH_GRAPH
@@ -105,15 +107,15 @@ fun AppNavHost(navController: NavHostController) {
             composable(AppRoutes.CHANGE_PASSWORD) { ChangePasswordScreen(onBack = { navController.popBackStack() }) }
         }
 
-        // --- 2. 메인 앱 화면 (인증 완료 후) ---
+        // --- 2. 메인 앱 화면 (수정 없음) ---
         composable(AppRoutes.HOME) {
             var selectedTab by remember { mutableStateOf(0) }
             HomeScreen(
                 selectedTab = selectedTab,
                 onTabSelected = { tabIndex -> selectedTab = tabIndex },
-                onExerciseClick = { exerciseName ->
-                    // "운동 상세" 화면으로 이동
-                    navController.navigate("${AppRoutes.EXERCISE_DETAIL_BASE}/$exerciseName")
+                onExerciseClick = { exerciseName, userExerciseId ->
+                    val idToPass = userExerciseId ?: 0L
+                    navController.navigate("${AppRoutes.EXERCISE_DETAIL_BASE}/$exerciseName/$idToPass")
                 },
                 onLogout = {
                     navController.navigate(AppRoutes.AUTH_GRAPH) {
@@ -123,42 +125,42 @@ fun AppNavHost(navController: NavHostController) {
             )
         }
 
-        // "exerciseDetail" 경로
+        // --- 3. 상세/카메라 화면 (수정 없음) ---
         composable(
             route = AppRoutes.EXERCISE_DETAIL_ROUTE,
-            arguments = listOf(navArgument("exerciseName") { type = NavType.StringType })
+            arguments = listOf(
+                navArgument("exerciseName") { type = NavType.StringType },
+                navArgument("userExerciseId") { type = NavType.LongType }
+            )
         ) { backStackEntry ->
             val exerciseName = backStackEntry.arguments?.getString("exerciseName") ?: ""
+            val userExerciseId = backStackEntry.arguments?.getLong("userExerciseId") ?: 0L
+
             ExerciseDetailScreen(
                 exerciseName = exerciseName,
-                onBack = { navController.popBackStack() }, // ✅ 뒤로가기 -> HOME
-                onModeSelected = { mode -> // ExerciseMode 객체를 받음
+                onBack = { navController.popBackStack() },
+                onModeSelected = { mode ->
                     val modeId = when (mode) {
                         is ExerciseMode.Record -> "record"
                         is ExerciseMode.Competition -> "competition"
                         else -> "correction"
                     }
-                    // ⭐️ userExerciseId(예: 92)도 함께 전달해야 함
-                    // ⚠️ (임시) userExerciseId를 92L로 하드코딩.
-                    // ⚠️ 이 ID는 ExerciseListTab -> HomeScreen -> AppNavHost -> ExerciseDetailScreen -> 여기로 전달되어야 함.
-                    val tempUserExerciseId = 92L
-                    navController.navigate("${AppRoutes.EXERCISE_CAMERA_BASE}/$exerciseName/$modeId/$tempUserExerciseId")
+                    navController.navigate("${AppRoutes.EXERCISE_CAMERA_BASE}/$exerciseName/$modeId/$userExerciseId")
                 }
             )
         }
 
-        // "exerciseCamera" 경로
         composable(
-            route = AppRoutes.EXERCISE_CAMERA_ROUTE + "/{userExerciseId}", // ⭐️ userExerciseId 추가
+            route = AppRoutes.EXERCISE_CAMERA_ROUTE + "/{userExerciseId}",
             arguments = listOf(
                 navArgument("exerciseName") { type = NavType.StringType },
                 navArgument("modeId") { type = NavType.StringType },
-                navArgument("userExerciseId") { type = NavType.LongType } // ⭐️ Long 타입으로 받음
+                navArgument("userExerciseId") { type = NavType.LongType }
             )
         ) { backStackEntry ->
             val exerciseName = backStackEntry.arguments?.getString("exerciseName") ?: ""
             val modeId = backStackEntry.arguments?.getString("modeId") ?: "correction"
-            val userExerciseId = backStackEntry.arguments?.getLong("userExerciseId") ?: 0L // ⭐️ ID 추출
+            val userExerciseId = backStackEntry.arguments?.getLong("userExerciseId") ?: 0L
 
             val exerciseMode = when (modeId) {
                 "record" -> ExerciseMode.Record
@@ -169,17 +171,57 @@ fun AppNavHost(navController: NavHostController) {
             ExerciseCameraScreen(
                 exerciseName = exerciseName,
                 exerciseMode = exerciseMode,
-                userExerciseId = userExerciseId, // ⭐️ 추출한 ID 전달
-                onNavigateBack = { navController.popBackStack() } // ✅ 뒤로가기 -> Detail
+                userExerciseId = userExerciseId,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToResult = { reps, accuracy, time, path ->
+                    val encodedPath = java.net.URLEncoder.encode(path ?: "N/A", "UTF-8")
+                    val route = "${AppRoutes.RESULT_SCREEN_BASE}?" +
+                            "reps=$reps&" +
+                            "accuracy=$accuracy&" +
+                            "time=$time&" +
+                            "path=$encodedPath"
+                    navController.navigate(route) {
+                        popUpTo(backStackEntry.destination.id) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // ⭐️ 2. [추가] ResultScreen을 NavHost에 등록
+        composable(
+            route = AppRoutes.RESULT_SCREEN_ROUTE,
+            arguments = listOf(
+                navArgument("reps") { type = NavType.IntType },
+                navArgument("accuracy") { type = NavType.FloatType },
+                navArgument("time") { type = NavType.LongType },
+                navArgument("path") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val reps = backStackEntry.arguments?.getInt("reps") ?: 0
+            val accuracy = backStackEntry.arguments?.getFloat("accuracy") ?: 0f
+            val time = backStackEntry.arguments?.getLong("time") ?: 0L
+            val encodedPath = backStackEntry.arguments?.getString("path") ?: "N/A"
+
+            val path = java.net.URLDecoder.decode(encodedPath, "UTF-8").let {
+                if (it == "N/A" || it.isBlank()) null else it
+            }
+
+            ResultScreen(
+                navController = navController,
+                reps = reps,
+                accuracy = accuracy,
+                timeInSeconds = time,
+                path = path
             )
         }
     }
 }
-@Composable
-fun Competition(x0: Nothing?) {
-    TODO("Not yet implemented")
-}
 
+// ⭐️ 3. [삭제] 불필요한 Competition 함수 삭제
+// @Composable
+// fun Competition(x0: Nothing?) { ... }
+
+// --- Preview 함수들 (수정 없음) ---
 @Preview(showBackground = true)
 @Composable
 fun PreviewExerciseListTab() {
@@ -187,7 +229,7 @@ fun PreviewExerciseListTab() {
         HomeScreen(
             selectedTab = 1,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_, _ ->},
             onLogout = {}
         )
     }
@@ -200,7 +242,7 @@ fun PreviewHomeTab() {
         HomeScreen(
             selectedTab = 0,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_,_ ->},
             onLogout = {}
         )
     }
@@ -213,7 +255,7 @@ fun PreviewMileageTab() {
         HomeScreen(
             selectedTab = 2,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_, _ ->},
             onLogout = {}
         )
     }
@@ -226,7 +268,7 @@ fun PreviewRecordTab() {
         HomeScreen(
             selectedTab = 3,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_ , _ ->},
             onLogout = {}
         )
     }
@@ -239,7 +281,7 @@ fun PreviewProfileTab() {
         HomeScreen(
             selectedTab = 4,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_, _ ->},
             onLogout = {}
         )
     }

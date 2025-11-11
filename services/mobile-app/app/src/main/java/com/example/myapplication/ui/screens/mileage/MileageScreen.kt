@@ -22,7 +22,7 @@ import com.example.myapplication.ui.theme.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun MileageTab(onExerciseClick: (String) -> Unit) {
+fun MileageTab(onExerciseClick: (String, Long?) -> Unit) {
     var showHistoryDialog by remember { mutableStateOf(false) }
     var showUnlockDialog by remember { mutableStateOf(false) }
     var selectedExercise by remember { mutableStateOf("") }
@@ -270,7 +270,7 @@ fun MileageTab(onExerciseClick: (String) -> Unit) {
                                         it.exerciseId != selectedExerciseId
                                     }
                                     showUnlockDialog = false
-                                    onExerciseClick(selectedExercise)
+                                    onExerciseClick(selectedExercise, selectedExerciseId.toLong())
                                 } else {
                                     errorMessage = response.message
                                     showErrorDialog = true
@@ -326,7 +326,7 @@ fun PreviewMileageTab() {
         HomeScreen(
             selectedTab = 2,
             onTabSelected = {},
-            onExerciseClick = {},
+            onExerciseClick = {_,_ ->},
             onLogout = {}
         )
     }

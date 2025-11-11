@@ -14,20 +14,21 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetectorOptionsBase
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 
-// ⬇️ 1. TypeAlias 이름을 명확하게 변경합니다. (UI로 전달)
 typealias PoseAnalyzedCallback = (pose: Pose, repCount: Int, classificationResult: ClassificationResult) -> Unit
 
 class CameraAnalyzer(
     private val context: Context,
     private val repCounter: RepCounter,
     private val poseClassifier: PoseClassifier,
-    // ⬇️ 2. UI로 전달하는 콜백 파라미터 이름을 변경합니다.
     private val onPoseAnalyzed: PoseAnalyzedCallback
 ) : ImageAnalysis.Analyzer {
 
     private val options: PoseDetectorOptionsBase = PoseDetectorOptions.Builder()
         .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
         .build()
+
+    // ⭐️ 1. 피드백을 유지할 변수만 남깁니다. (타이머 관련 코드 삭제)
+    private var lastFeedbackResult: ClassificationResult = ClassificationResult(emptyList(), 0f)
 
     private val processor: PoseDetectorProcessor = PoseDetectorProcessor(
         context,
@@ -37,19 +38,21 @@ class CameraAnalyzer(
         rescaleZForVisualization = false,
         runClassification = false,
         isStreamMode = true,
-        // ⬇️ 3. PoseDetectorProcessor의 콜백 (인자 1개: Pose)
+        // ⭐️ 2. onPoseDetected 콜백 로직 수정
         onPoseDetected = { pose ->
-            var feedbackResult = ClassificationResult(emptyList(), 0f)
 
             val frameBuffer = repCounter.analyze(pose)
 
             if (frameBuffer != null) {
-                // ⬇️ [수정] AI 모델이 ClassificationResult 객체를 반환
-                feedbackResult = poseClassifier.classify(frameBuffer)
+                // ✅ 동작 정점: 새로운 피드백이 있을 때만 'lastFeedbackResult'를 갱신
+                lastFeedbackResult = poseClassifier.classify(frameBuffer)
             }
+            // ⭐️ (else 블록 삭제)
+            // 새로운 피드백이 없으면, 'lastFeedbackResult'는 이전 값을
+            // 그대로 유지합니다. (초기화하지 않음)
 
-            // ⬇️ [수정] UI로 ClassificationResult 객체 전달
-            onPoseAnalyzed(pose, repCounter.repCount, feedbackResult)
+            // ⭐️ 3. 항상 '유지 중인' 피드백 상태를 UI로 전달
+            onPoseAnalyzed(pose, repCounter.repCount, lastFeedbackResult)
         }
     )
 

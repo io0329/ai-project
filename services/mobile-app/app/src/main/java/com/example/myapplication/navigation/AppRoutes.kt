@@ -18,7 +18,18 @@ object AppRoutes {
     const val EXERCISE_DETAIL_BASE = "exerciseDetail"
     const val EXERCISE_CAMERA_BASE = "exerciseCamera"
 
+    const val RESULT_SCREEN_BASE = "result"
+
+    // ⭐️ 2. 파라미터를 포함한 전체 경로 추가
+    // (경로에 파일 경로(slashes '/')가 포함되면 깨지므로, Query Parameter 방식을 사용합니다)
+    const val RESULT_SCREEN_ROUTE = "$RESULT_SCREEN_BASE?" +
+            "reps={reps}&" +
+            "accuracy={accuracy}&" +
+            "time={time}&" +
+            "path={path}"
+
     // 5. 파라미터를 포함한 전체 경로
-    const val EXERCISE_DETAIL_ROUTE = "$EXERCISE_DETAIL_BASE/{exerciseName}"
+    // ⭐️ {userExerciseId} 파라미터를 경로에 추가
+    const val EXERCISE_DETAIL_ROUTE = "$EXERCISE_DETAIL_BASE/{exerciseName}/{userExerciseId}"
     const val EXERCISE_CAMERA_ROUTE = "$EXERCISE_CAMERA_BASE/{exerciseName}/{modeId}"
 }
