@@ -152,8 +152,8 @@ interface ApiService {
     @POST("api/users/me/records")
     suspend fun saveExerciseRecord(
         @Header("Authorization") token: String,
-        @Body request: CreateRecordRequest // 1번에서 추가한 DTO 사용
-    ): CreateRecordResponse // 1번에서 추가한 커스텀 DTO 사용
+        @Body request: RecordCreateRequest // 1번에서 추가한 DTO 사용
+    ): RecordCreateRequest // 1번에서 추가한 커스텀 DTO 사용
 
     @GET("api/users/me/stats")
     suspend fun getStatistics(

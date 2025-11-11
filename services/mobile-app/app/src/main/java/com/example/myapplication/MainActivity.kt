@@ -3,8 +3,8 @@ package com.example.myapplication
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.navigation.compose.rememberNavController // ⭐️ 1. Import
-import com.example.myapplication.navigation.AppNavHost     // ⭐️ 2. Import
+import androidx.navigation.compose.rememberNavController // ⭐️ 1. Import // ⭐️ 2. Import
+import com.example.myapplication.navigation.FitnessApp
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
 
                 // 4. AppNavHost 호출 (기존 FitnessApp() 대신)
-                AppNavHost(navController = navController)
+                FitnessApp()
             }
         }
     }

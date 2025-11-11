@@ -454,39 +454,26 @@ data class ExerciseRecordItem(
 
 // POST /api/users/me/records 요청
 // (이전 curl 명령어에서 사용한 JSON 본문)
-data class CreateRecordRequest(
+data class RecordCreateRequest(
+
     @SerializedName("user_exercise_id")
-    val userExerciseId: Long,
+    val userExerciseId: Long, // ⭐️ Int -> Long (ExerciseCameraScreen의 userExerciseId: Long과 일치)
+
     @SerializedName("started_at")
     val startedAt: String,
+
     @SerializedName("total_duration_sec")
-    val totalDurationSec: Int,
+    val totalDurationSec: Long, // ⭐️ Long (ExerciseCameraScreen의 durationSec: Long과 일치)
+
     @SerializedName("total_count")
     val totalCount: Int,
+
     @SerializedName("avg_accuracy")
     val avgAccuracy: Double,
+
     @SerializedName("save_path")
-    val savePath: String
+    val savePath: String?
 )
-
-// POST /api/users/me/records 응답
-// (RecordController.java에서 정의한 RecordResponseDto)
-data class CreateRecordResponse(
-    @SerializedName("success")
-    val success: Boolean,
-    @SerializedName("result_code")
-    val resultCode: Int,
-    @SerializedName("message")
-    val message: String,
-    @SerializedName("data")
-    val data: CreateRecordData?
-)
-
-data class CreateRecordData(
-    @SerializedName("record_id")
-    val recordId: Long // 저장된 기록의 ID
-)
-// ==================== 통계 (Statistics) ====================
 
 // ==================== 통계 (Statistics) ====================
 

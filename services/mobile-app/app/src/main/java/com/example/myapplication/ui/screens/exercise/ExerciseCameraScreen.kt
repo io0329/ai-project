@@ -252,13 +252,14 @@ private fun performBackAndPost(
         val avgAccPercent = feedback.accuracy.toDouble()
         // 0~1 스케일이면: val avgAccPercent = (feedback.accuracy * 100.0)
 
+        // ExerciseCameraScreen.kt (이제 오류 없음)
         val request = RecordCreateRequest(
-            user_exercise_id = userExerciseId,
-            started_at = startedAt,
-            total_duration_sec = durationSec,
-            total_count = feedback.repCount,
-            avg_accuracy = avgAccPercent,
-            save_path = savedVideoFile?.absolutePath
+            userExerciseId = userExerciseId,       // ✅ Long
+            startedAt = startedAt,
+            totalDurationSec = durationSec,        // ✅ Long
+            totalCount = feedback.repCount,
+            avgAccuracy = avgAccPercent,
+            savePath = savedVideoFile?.absolutePath
         )
 
         try {
