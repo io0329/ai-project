@@ -1,24 +1,24 @@
 package com.example.myapplication
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.*
-import com.example.myapplication.navigation.FitnessApp
-
-
-// 색상 테마
-
+import androidx.navigation.compose.rememberNavController // ⭐️ 1. Import
+import com.example.myapplication.navigation.AppNavHost     // ⭐️ 2. Import
+import com.example.myapplication.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                FitnessApp()
+            MyApplicationTheme { // (테마 이름은 실제 프로젝트에 맞게 확인)
+
+                // 3. NavController 생성
+                val navController = rememberNavController()
+
+                // 4. AppNavHost 호출 (기존 FitnessApp() 대신)
+                AppNavHost(navController = navController)
             }
         }
     }
 }
-
-
-
