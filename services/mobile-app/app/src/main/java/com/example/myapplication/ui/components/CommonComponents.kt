@@ -1,7 +1,9 @@
 package com.example.myapplication.ui.components
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,7 @@ import com.example.myapplication.ui.theme.*
 
 @Composable
 fun DatePickerDialog(
+    activity: Activity, // ⭐️ 2. Activity 파라미터를 맨 위에 추가
     selectedYear: Int,
     selectedMonth: Int,
     selectedDay: Int,
@@ -89,7 +92,11 @@ fun DatePickerDialog(
                                         text = "$y",
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { year = y }
+                                            .clickable(
+                                                onClick = { year = y },
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            )
                                             .background(
                                                 if (year == y) PrimaryBlue.copy(alpha = 0.3f)
                                                 else Color.Transparent
@@ -127,7 +134,11 @@ fun DatePickerDialog(
                                         text = "$m",
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { month = m }
+                                            .clickable(
+                                                onClick = { month = m },
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            )
                                             .background(
                                                 if (month == m) AccentGreen.copy(alpha = 0.3f)
                                                 else Color.Transparent
@@ -165,7 +176,11 @@ fun DatePickerDialog(
                                         text = "$d",
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { day = d }
+                                            .clickable(
+                                                onClick = { day = d },
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            )
                                             .background(
                                                 if (day == d) AccentOrange.copy(alpha = 0.3f)
                                                 else Color.Transparent

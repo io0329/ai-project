@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.screens.auth
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,11 +50,16 @@ import com.example.myapplication.ui.theme.*
 import kotlinx.coroutines.launch
 import kotlin.text.ifEmpty
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.myapplication.data.*
 import com.example.myapplication.network.RetrofitClient
 import com.example.myapplication.ui.components.DatePickerDialog
+// ⬇️ import 추가
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.platform.LocalContext
+import java.util.Calendar
+
 @Composable
 fun StartScreen(
     onLogin: () -> Unit,
@@ -65,6 +74,10 @@ fun StartScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val calendar = remember { Calendar.getInstance() }
+
+
 
     Box(
         modifier = Modifier
@@ -412,26 +425,27 @@ fun SignupScreen(onBack: () -> Unit) {
             item {
                 OutlinedTextField(
                     value = birthdate,
-                    onValueChange = { },
+                    onValueChange = { /* readOnly */ },
                     label = { Text("생년월일") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showDatePicker = true },
-                    enabled = false,
+                        .clickable(
+                            // ⭐️ 1. indication을 null로 변경하여 리플 효과 제거
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) {
+                            showDatePicker = true
+                        },
+                    enabled = true,
                     readOnly = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        disabledTextColor = Color.Black,
-                        disabledBorderColor = MediumGray,
-                        disabledLabelColor = Color.Gray
-                    ),
                     trailingIcon = {
                         IconButton(onClick = { showDatePicker = true }) {
-                            Text("📅", fontSize = 20.sp)
+                            Text("📅")
                         }
-                    },
-                    placeholder = { Text("날짜를 선택해주세요") }
+                    }
                 )
             }
+
 
             // 별명 입력
             item {
@@ -745,19 +759,28 @@ fun SignupScreen(onBack: () -> Unit) {
 
     // 날짜 선택 다이얼로그
     if (showDatePicker) {
-        DatePickerDialog(
-            selectedYear = selectedYear,
-            selectedMonth = selectedMonth,
-            selectedDay = selectedDay,
-            onDateSelected = { year, month, day ->
-                selectedYear = year
-                selectedMonth = month
-                selectedDay = day
-                birthdate = String.format("%04d-%02d-%02d", year, month, day)
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false }
-        )
+        // ⭐️ 1. 현재 Context에서 Activity를 찾음
+        val activity = LocalContext.current.findActivity()
+
+        if (activity != null) {
+            DatePickerDialog(
+                activity = activity, // ⭐️ 2. 찾은 Activity를 전달
+                selectedYear = selectedYear,
+                selectedMonth = selectedMonth,
+                selectedDay = selectedDay,
+                onDateSelected = { year, month, day ->
+                    selectedYear = year
+                    selectedMonth = month
+                    selectedDay = day
+                    birthdate = String.format("%04d-%02d-%02d", year, month, day)
+                    showDatePicker = false
+                },
+                onDismiss = { showDatePicker = false }
+            )
+        } else {
+            // ⭐️ 3. Activity를 못 찾으면 다이얼로그를 닫음
+            showDatePicker = false
+        }
     }
 
     // 아이디 중복 확인 성공 다이얼로그
@@ -1632,3 +1655,10 @@ fun PreviewChangePasswordScreen() {
         ChangePasswordScreen(onBack = {})
     }
 }
+
+fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
