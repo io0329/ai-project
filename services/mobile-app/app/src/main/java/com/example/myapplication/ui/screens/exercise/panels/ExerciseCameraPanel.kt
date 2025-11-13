@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
+import android.util.Log
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.camera.core.CameraSelector
@@ -15,6 +16,7 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,13 +34,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.analysis.CameraAnalyzer
 import com.example.myapplication.analysis.counting.RepCounterFactory
 import com.example.myapplication.analysis.feedback.PoseClassifier
+import com.example.myapplication.analysis.ui.GraphicOverlay
 import com.example.myapplication.ui.screens.exercise.PoseFeedback
 import java.io.File
 import java.util.concurrent.Executors
-
-// ===============================
-// 권한 게이트 (카메라 권한 요청)
-// ===============================
 
 interface CameraHandle {
     fun start()
@@ -46,58 +45,49 @@ interface CameraHandle {
     fun release()
 }
 
-// ===============================
-// CameraSurface (실시간 프리뷰 + 분석 + 선택적 녹화)
-// - loadUri 완전 제거
-// - ImageAnalysis/Executor/Detector 는 AndroidView 바깥에서 remember
-// - shouldRecord == false 면 VideoCapture 바인드/녹화 제외
-// - onResult 로 상위(ExerciseCameraScreen)로 피드백 전달
-// ===============================
 @Composable
 fun CameraSurface(
     exerciseName: String,
     shouldRecord: Boolean = true,
     onResult: (PoseFeedback, Boolean, String?) -> Unit,
-    onProvideHandle: (CameraHandle) -> Unit, // ← 추가
+    onProvideHandle: (CameraHandle) -> Unit,
     onRecordingStarted: (File?) -> Unit
 ) {
     val context = LocalContext.current
-    val previewView = remember {
-        PreviewView(context).apply {
-            // ⭐️ 1. 여기에 scaleType을 설정합니다.
-            // 뷰 크기에 맞춰 콘텐츠를 조절합니다. (비율 문제 해결)
-            scaleType = PreviewView.ScaleType.FIT_CENTER
-        }
-    }
-    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    // ⭐️ 1. GraphicOverlay 객체 생성 (화면에 그릴 투명판)
+    val graphicOverlay = remember { GraphicOverlay(context, null) }
+
+    val previewView = remember { PreviewView(context) }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
 
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var recording by remember { mutableStateOf<Recording?>(null) }
 
-// --- 분석기 준비 ---
+    // --- 분석기 준비 ---
     val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
     val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
     val onResultRef by rememberUpdatedState(onResult)
-
-    // ⭐️ 2. onRecordingStarted도 rememberUpdatedState로 감싸줍니다.
     val onRecordingStartedRef by rememberUpdatedState(onRecordingStarted)
-    val cameraAnalyzer = remember(context, repCounter, poseClassifier) {
-        CameraAnalyzer(context, repCounter, poseClassifier) { _, count, result ->
+
+    // ⭐️ 2. CameraAnalyzer에 graphicOverlay 전달
+    val cameraAnalyzer = remember(context, repCounter, poseClassifier, graphicOverlay) {
+        CameraAnalyzer(context, repCounter, poseClassifier, graphicOverlay) { _, count, result ->
             val feedback = PoseFeedback(count, result.feedbackMessages, result.accuracy)
             onResultRef(feedback, false, null)
         }
     }
 
-// --- ImageAnalysis 준비 ---
+    // --- ImageAnalysis 준비 ---
     val imageAnalysis = remember(cameraAnalyzer) {
         ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build().apply { setAnalyzer(analysisExecutor, cameraAnalyzer) }
     }
 
-// --- VideoCapture 구성 ---
+    // --- VideoCapture 구성 ---
     val recorder = remember(shouldRecord) {
         if (shouldRecord)
             Recorder.Builder()
@@ -110,33 +100,34 @@ fun CameraSurface(
         if (shouldRecord && recorder != null) VideoCapture.withOutput(recorder) else null
     }
 
-// --- handle 구현 ---
+    // --- handle 구현 ---
     val handle = remember {
         object : CameraHandle {
             override fun start() {
-                val ctx = context
                 val provider = cameraProvider ?: cameraProviderFuture.get().also { cameraProvider = it }
 
                 val preview = Preview.Builder().build().apply {
-                    setSurfaceProvider(previewView.surfaceProvider) // previewView는 상위 remember 필요
+                    setSurfaceProvider(previewView.surfaceProvider)
                 }
                 val selector = CameraSelector.DEFAULT_FRONT_CAMERA
 
                 val useCases = mutableListOf<UseCase>(preview, imageAnalysis)
                 videoCapture?.let { useCases.add(it) }
 
-                provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, selector, *useCases.toTypedArray())
+                try {
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, selector, *useCases.toTypedArray())
+                } catch (e: Exception) {
+                    Log.e("CameraSurface", "Binding failed", e)
+                }
 
                 if (shouldRecord && recording == null && videoCapture != null) {
-                    val (outFile, opts) = MediaRepository.prepareCameraXFileOutput(ctx, exerciseName)
-
-                    // ⭐️ 3. (핵심) 여기서 파일 정보를 ExerciseCameraScreen으로 전달합니다.
+                    val (outFile, opts) = MediaRepository.prepareCameraXFileOutput(context, exerciseName)
                     onRecordingStartedRef(outFile)
 
                     recording = videoCapture.output
-                        .prepareRecording(ctx, opts)
-                        .start(ContextCompat.getMainExecutor(ctx)) { ev ->
+                        .prepareRecording(context, opts)
+                        .start(ContextCompat.getMainExecutor(context)) { ev ->
                             if (ev is VideoRecordEvent.Finalize) recording = null
                         }
                 }
@@ -151,18 +142,29 @@ fun CameraSurface(
             }
         }
     }
-    LaunchedEffect(Unit) { onProvideHandle(handle); handle.start() } // 자동 시작
-    DisposableEffect(Unit) { onDispose { handle.release() } }        // 자동 종료
+    LaunchedEffect(Unit) { onProvideHandle(handle); handle.start() }
+    DisposableEffect(Unit) { onDispose { handle.release() } }
 
+    // ⭐️ 3. UI 구성: Box를 사용하여 카메라 위에 오버레이를 겹침
+    Box(modifier = Modifier.fillMaxSize()) {
+        // (1) 카메라 미리보기 화면
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = {
+                previewView.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    scaleType = PreviewView.ScaleType.FIT_CENTER // 비율 유지
+                }
+            }
+        )
 
-
-    AndroidView(
-        modifier = Modifier.fillMaxSize(), // ⭐️ 2. 이 부분이 fillMaxSize여야 합니다.
-        factory = { previewView }
-    )
+        // (2) 스켈레톤을 그릴 투명 오버레이 (카메라 위에 겹쳐짐)
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { graphicOverlay }
+        )
+    }
 }
-
-
-// (참고) ML Kit 직접 호출 유틸은 현재 CameraAnalyzer 내부에서 처리하므로 별도 함수 불필요
-
-// (참고) 요약 메트릭은 CameraAnalyzer → onResult 경로에서 전달됨

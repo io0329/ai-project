@@ -120,11 +120,6 @@ fun CompetitionPanel(
 
         Spacer(Modifier.height(8.dp))
 
-        // --- 4️⃣ 제어버튼 (선택적) ---
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { exoPlayer?.playWhenReady = true }) { Text("재생") }
-            Button(onClick = { exoPlayer?.pause() }) { Text("일시정지") }
-            Button(onClick = { exoPlayer?.seekTo(0) }) { Text("처음으로") }
-        }
+
     }
 }

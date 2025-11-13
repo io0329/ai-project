@@ -17,6 +17,8 @@ internal constructor(
   private val rescaleZForVisualization: Boolean,
   private val poseClassification: List<String>
 ) : GraphicOverlay.Graphic(overlay) {
+
+  // ... (변수 선언 및 init 블록은 기존과 동일하므로 생략하거나 그대로 둡니다) ...
   private var zMin = java.lang.Float.MAX_VALUE
   private var zMax = java.lang.Float.MAX_VALUE
   private val classificationTextPaint: Paint
@@ -48,7 +50,8 @@ internal constructor(
       return
     }
 
-    // Draw all the points
+    // ❌ [삭제] 잡다한 점의 원인인 '모든 점 그리기' 루프를 제거합니다.
+    /*
     for (landmark in landmarks) {
       drawPoint(canvas, landmark, whitePaint)
       if (visualizeZ && rescaleZForVisualization) {
@@ -56,8 +59,27 @@ internal constructor(
         zMax = Math.max(zMax, landmark.position3D.z)
       }
     }
+    */
 
-    // 랜드마크 추출 (좌표를 연결하여 뼈대를 그릴 때 사용)
+    // ⭐️ [추가] 주요 관절만 깔끔하게 점 찍기 (신뢰도 체크 포함)
+    val essentialLandmarks = listOf(
+      PoseLandmark.LEFT_SHOULDER, PoseLandmark.RIGHT_SHOULDER,
+      PoseLandmark.LEFT_ELBOW, PoseLandmark.RIGHT_ELBOW,
+      PoseLandmark.LEFT_WRIST, PoseLandmark.RIGHT_WRIST,
+      PoseLandmark.LEFT_HIP, PoseLandmark.RIGHT_HIP,
+      PoseLandmark.LEFT_KNEE, PoseLandmark.RIGHT_KNEE,
+      PoseLandmark.LEFT_ANKLE, PoseLandmark.RIGHT_ANKLE
+    )
+
+    essentialLandmarks.forEach { type ->
+      val landmark = pose.getPoseLandmark(type)
+      // ⭐️ 신뢰도가 0.5 이상인 경우에만 점을 그려서 노이즈를 없앱니다.
+      if (landmark != null && landmark.inFrameLikelihood > 0.5f) {
+        drawPoint(canvas, landmark, whitePaint)
+      }
+    }
+
+    // 랜드마크 가져오기 (기존 코드 유지)
     val nose = pose.getPoseLandmark(PoseLandmark.NOSE)
     val lefyEyeInner = pose.getPoseLandmark(PoseLandmark.LEFT_EYE_INNER)
     val lefyEye = pose.getPoseLandmark(PoseLandmark.LEFT_EYE)
@@ -82,20 +104,18 @@ internal constructor(
     val rightKnee = pose.getPoseLandmark(PoseLandmark.RIGHT_KNEE)
     val leftAnkle = pose.getPoseLandmark(PoseLandmark.LEFT_ANKLE)
     val rightAnkle = pose.getPoseLandmark(PoseLandmark.RIGHT_ANKLE)
-
+    val leftHeel = pose.getPoseLandmark(PoseLandmark.LEFT_HEEL)
+    val rightHeel = pose.getPoseLandmark(PoseLandmark.RIGHT_HEEL)
+    val leftFootIndex = pose.getPoseLandmark(PoseLandmark.LEFT_FOOT_INDEX)
+    val rightFootIndex = pose.getPoseLandmark(PoseLandmark.RIGHT_FOOT_INDEX)
     val leftPinky = pose.getPoseLandmark(PoseLandmark.LEFT_PINKY)
     val rightPinky = pose.getPoseLandmark(PoseLandmark.RIGHT_PINKY)
     val leftIndex = pose.getPoseLandmark(PoseLandmark.LEFT_INDEX)
     val rightIndex = pose.getPoseLandmark(PoseLandmark.RIGHT_INDEX)
     val leftThumb = pose.getPoseLandmark(PoseLandmark.LEFT_THUMB)
     val rightThumb = pose.getPoseLandmark(PoseLandmark.RIGHT_THUMB)
-    val leftHeel = pose.getPoseLandmark(PoseLandmark.LEFT_HEEL)
-    val rightHeel = pose.getPoseLandmark(PoseLandmark.RIGHT_HEEL)
-    val leftFootIndex = pose.getPoseLandmark(PoseLandmark.LEFT_FOOT_INDEX)
-    val rightFootIndex = pose.getPoseLandmark(PoseLandmark.RIGHT_FOOT_INDEX)
 
-
-    // Face
+    // Face (필요 없다면 주석 처리하세요)
     drawLine(canvas, nose, lefyEyeInner, whitePaint)
     drawLine(canvas, lefyEyeInner, lefyEye, whitePaint)
     drawLine(canvas, lefyEye, leftEyeOuter, whitePaint)
@@ -134,24 +154,18 @@ internal constructor(
     drawLine(canvas, rightIndex, rightPinky, rightPaint)
     drawLine(canvas, rightAnkle, rightHeel, rightPaint)
     drawLine(canvas, rightHeel, rightFootIndex, rightPaint)
-
-    // Draw inFrameLikelihood for all points
-    if (showInFrameLikelihood) {
-      for (landmark in landmarks) {
-        canvas.drawText(
-          String.format(Locale.US, "%.2f", landmark.inFrameLikelihood),
-          translateX(landmark.position.x),
-          translateY(landmark.position.y),
-          whitePaint
-        )
-      }
-    }
   }
 
   internal fun drawPoint(canvas: Canvas, landmark: PoseLandmark, paint: Paint) {
     val point = landmark.position3D
-    // ⬇️ [핵심 수정] X, Y 좌표를 교체하여 그립니다. (Y -> X, X -> Y)
-    canvas.drawCircle(translateX(point.y), translateY(point.x), DOT_RADIUS, paint)
+    // ⭐️ [수정] X와 Y를 교체 (왼쪽 90도 -> 정자세 변환)
+    // 기존: translateX(point.x), translateY(point.y)
+    canvas.drawCircle(
+      translateX(point.y),
+      translateY(point.x),
+      DOT_RADIUS,
+      paint
+    )
   }
 
   internal fun drawLine(
@@ -160,14 +174,13 @@ internal constructor(
     endLandmark: PoseLandmark?,
     paint: Paint
   ) {
-    if (startLandmark == null || endLandmark == null) {
-      return
-    }
+    if (startLandmark == null || endLandmark == null) return
+    if (startLandmark.inFrameLikelihood < 0.5f || endLandmark.inFrameLikelihood < 0.5f) return
 
     val start = startLandmark.position3D
     val end = endLandmark.position3D
 
-    // ⬇️ [핵심 수정] X, Y 좌표를 교체하여 그립니다.
+    // ⭐️ [수정] 선 그리기에서도 X와 Y를 교체
     canvas.drawLine(
       translateX(start.y),
       translateY(start.x),

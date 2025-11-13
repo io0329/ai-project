@@ -246,35 +246,36 @@ private fun performBackAndPost(
     val durationSec = (System.currentTimeMillis() - base) / 1000
     // setPlayTime(durationSec) // ⭐️ (제거)
 
-    // (서버 전송 로직... 수정 없음)
-    scope.launch {
-        val startedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base))
-        val avgAccPercent = (finalAvgAccuracy * 100.0) // 0-100 스케일
+    if (exerciseMode !is ExerciseMode.Correct) {
+        scope.launch {
+            val startedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base))
+            val avgAccPercent = (finalAvgAccuracy * 100.0)
 
-        val request = RecordCreateRequest(
-            userExerciseId = userExerciseId,
-            startedAt = startedAt,
-            totalDurationSec = durationSec,
-            totalCount = finalRepCount,
-            avgAccuracy = avgAccPercent,
-            savePath = savedVideoFile?.absolutePath
-        )
+            val request = RecordCreateRequest(
+                userExerciseId = userExerciseId,
+                startedAt = startedAt,
+                totalDurationSec = durationSec,
+                totalCount = finalRepCount,
+                avgAccuracy = avgAccPercent,
+                savePath = savedVideoFile?.absolutePath
+            )
 
-        try {
-            val token = RetrofitClient.accessToken
-            if (token.isNullOrBlank()) {
-                Toast.makeText(context, "토큰이 없어 기록 전송을 건너뜁니다.", Toast.LENGTH_SHORT).show()
-            } else {
-                val resp = RetrofitClient.apiService.createRecord(
-                    token = "Bearer $token",
-                    request = request
-                )
-                if (!resp.success) {
-                    Toast.makeText(context, "기록 저장 실패: ${resp.message}", Toast.LENGTH_SHORT).show()
+            try {
+                val token = RetrofitClient.accessToken
+                if (token.isNullOrBlank()) {
+                    Toast.makeText(context, "토큰이 없어 기록 전송을 건너뜁니다.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val resp = RetrofitClient.apiService.createRecord(
+                        token = "Bearer $token",
+                        request = request
+                    )
+                    if (!resp.success) {
+                        Toast.makeText(context, "기록 저장 실패: ${resp.message}", Toast.LENGTH_SHORT).show()
+                    }
                 }
+            } catch (e: Exception) {
+                Toast.makeText(context, "기록 저장 오류: ${e.message}", Toast.LENGTH_SHORT).show()
             }
-        } catch (e: Exception) {
-            Toast.makeText(context, "기록 저장 오류: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
