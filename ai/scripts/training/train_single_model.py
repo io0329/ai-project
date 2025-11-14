@@ -33,9 +33,24 @@ PLOTS_DIR = os.path.join(PROJECT_ROOT, "ai", "models", "plots")  #
 # --- 2. 모델 생성 및 튜닝 설정 ---
 def create_cnn_gru_model(input_shape, num_conditions):
     model = Sequential([
-        GaussianNoise(0.02, input_shape=input_shape), Conv1D(32, kernel_size=3, activation='relu'),
-        MaxPooling1D(pool_size=2), Dropout(0.2), GRU(32), Dropout(0.3),
-        Dense(16, activation='relu'), Dense(num_conditions, activation='sigmoid')
+        GaussianNoise(0.02, input_shape=input_shape),
+
+        # 1. CNN 층을 2개로 늘려 더 디테일하게 특징 추출
+        Conv1D(64, kernel_size=3, activation='relu', padding='same'),  # 32 -> 64
+        Conv1D(64, kernel_size=3, activation='relu', padding='same'),
+        MaxPooling1D(pool_size=2),
+        Dropout(0.2),
+
+        # 2. GRU 층을 2개로 쌓음 (Stacked GRU) -> 더 복잡한 시간 흐름 이해
+        # return_sequences=True를 해야 다음 GRU 층으로 연결됨
+        GRU(64, return_sequences=True),
+        Dropout(0.3),
+        GRU(32),  # 마지막 GRU
+        Dropout(0.3),
+
+        # 3. 분류기 강화
+        Dense(32, activation='relu'),  # 16 -> 32
+        Dense(num_conditions, activation='sigmoid')
     ])  #
     return model
 

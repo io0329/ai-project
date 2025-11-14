@@ -7,10 +7,10 @@ from tqdm import tqdm
 
 # --- 설정 ---
 # 1. 분할된 '운동 1회' JSON 파일들이 들어있는 폴더
-REPS_JSON_DIRECTORY = "../data/features"
+REPS_JSON_DIRECTORY = "../../data/features/스탠딩_니업"
 
 # 2. 최종 데이터셋(.npy)을 저장할 폴더
-OUTPUT_DIRECTORY = "../data/processed"
+OUTPUT_DIRECTORY = "../../data/processed"
 
 # 3. 데이터 처리 설정
 TARGET_LENGTH = 20
