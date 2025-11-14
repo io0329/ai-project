@@ -1,37 +1,59 @@
-// app/kotlin+java/com/example/myapplication/analysis/counting/ExtensionRepCounter.kt
-
 package com.example.myapplication.analysis.counting
 
 import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseLandmark
 
-class ExtensionRepCounter(
-    private val landmark1: Int,
-    private val landmark2: Int,
-    private val landmark3: Int,
+/**
+ * 대칭 신전(Symmetrical Extension) 카운터 (Y-Exercise, 힙 쓰러스트 등)
+ * 양쪽 관절의 '평균' 각도를 계산하여 카운트합니다.
+ */
+class SymmetricalExtensionCounter(
+    // Left Landmarks
+    private val l1: Int, private val l2: Int, private val l3: Int,
+    // Right Landmarks
+    private val r1: Int, private val r2: Int, private val r3: Int,
+    // Thresholds
     private val startAngle: Double,
     private val midAngle: Double
 ) : RepCounter() {
 
     override fun analyze(pose: Pose): List<Pose>? {
-        val p1 = pose.getPoseLandmark(landmark1)
-        val p2 = pose.getPoseLandmark(landmark2)
-        val p3 = pose.getPoseLandmark(landmark3)
+        val pL1 = pose.getPoseLandmark(l1)
+        val pL2 = pose.getPoseLandmark(l2)
+        val pL3 = pose.getPoseLandmark(l3)
 
-        if (!allLandmarksVisible(p1, p2, p3)) {
-            // 관절 안보이면 상태 및 카운터 리셋
+        val pR1 = pose.getPoseLandmark(r1)
+        val pR2 = pose.getPoseLandmark(r2)
+        val pR3 = pose.getPoseLandmark(r3)
+
+        val leftVisible = allLandmarksVisible(pL1, pL2, pL3)
+        val rightVisible = allLandmarksVisible(pR1, pR2, pR3)
+
+        if (!leftVisible && !rightVisible) {
             state = RepState.UNKNOWN
             stateTransitionCounter = 0
             return null
         }
 
-        val angle = AngleUtils.getAngle(p1!!, p2!!, p3!!)
+        // --- 평균 각도 계산 ---
+        var angle = 0.0
+        if (leftVisible && rightVisible) {
+            val leftAngle = AngleUtils.getAngle(pL1!!, pL2!!, pL3!!)
+            val rightAngle = AngleUtils.getAngle(pR1!!, pR2!!, pR3!!)
+            angle = (leftAngle + rightAngle) / 2
+        } else if (leftVisible) {
+            angle = AngleUtils.getAngle(pL1!!, pL2!!, pL3!!)
+        } else {
+            angle = AngleUtils.getAngle(pR1!!, pR2!!, pR3!!)
+        }
+        // ---
+
         var frameResult: List<Pose>? = null
 
+        // ExtensionRepCounter와 동일한 로직
         when (state) {
             RepState.START -> {
                 if (angle > midAngle) { // ⬅️ 부등호 반대
-                    // MID 상태로 변경 시도
                     stateTransitionCounter++
                     if (stateTransitionCounter >= REQUIRED_CONSECUTIVE_FRAMES) {
                         frameResult = manageFrameBuffer(pose, RepState.MID)
@@ -43,7 +65,6 @@ class ExtensionRepCounter(
             }
             RepState.MID -> {
                 if (angle < startAngle) { // ⬅️ 부등호 반대
-                    // START 상태로 변경 시도
                     stateTransitionCounter++
                     if (stateTransitionCounter >= REQUIRED_CONSECUTIVE_FRAMES) {
                         frameResult = manageFrameBuffer(pose, RepState.START)
@@ -54,12 +75,7 @@ class ExtensionRepCounter(
                 }
             }
             RepState.UNKNOWN -> {
-                // 초기 상태 진입
-                if (angle < startAngle) { // ⬅️ 부등호 반대
-                    state = RepState.START
-                } else if (angle > midAngle) { // ⬅️ 부등호 반대
-                    state = RepState.MID
-                }
+                state = if (angle < startAngle) RepState.START else if (angle > midAngle) RepState.MID else RepState.UNKNOWN
                 stateTransitionCounter = 0
             }
         }

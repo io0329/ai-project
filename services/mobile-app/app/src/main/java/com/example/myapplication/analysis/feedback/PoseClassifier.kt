@@ -1,6 +1,7 @@
 package com.example.myapplication.analysis.feedback
 
 import android.content.Context
+import android.util.Log
 import com.google.mlkit.vision.pose.Pose
 import org.tensorflow.lite.Interpreter
 import java.io.FileInputStream
@@ -173,33 +174,37 @@ class PoseClassifier(
     }
 
     private fun parseOutput(output: FloatArray): ClassificationResult {
+        val scoreString = output.joinToString(prefix = "[", postfix = "]") { String.format("%.2f", it) }
+        Log.d("PoseClassifierScores", "$exerciseName Scores: $scoreString")
         val feedback = mutableListOf<String>()
         var correctConditions = 0
         val totalConditions = output.size
 
+        val THRESHOLD = 0.5f
+
         when (exerciseName) {
             "Y - Exercise" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("양 팔 높이를 맞춰주세요.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("고개를 너무 숙였습니다. (경추 중립)")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("엄지손가락을 하늘 방향으로 해주세요.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("양 팔 높이를 맞춰주세요.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("고개를 너무 숙였습니다. (경추 중립)")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("엄지손가락을 하늘 방향으로 해주세요.")
             }
             "스탠딩 니업" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.0f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
-                if (output.getOrNull(1) ?: 0f >= 0.0f) correctConditions++ else feedback.add("허리가 꺾이지 않게 척추를 중립하세요.")
-                if (output.getOrNull(2) ?: 0f >= 0.0f) correctConditions++ else feedback.add("무릎을 충분히 더 높이 올려주세요.")
-                if (output.getOrNull(3) ?: 0f >= 0.0f) correctConditions++ else feedback.add("내리는 다리의 긴장을 유지하세요.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("허리가 꺾이지 않게 척추를 중립하세요.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎을 충분히 더 높이 올려주세요.")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("내리는 다리의 긴장을 유지하세요.")
             }
             "굿모닝" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("무릎 구부린채 고정.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎 구부린채 고정.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
             }
             "니푸쉬업" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("이완시 팔꿈치 90도.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("가슴의 충분한 이동")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("손의 위치 가슴 중앙 여부.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("고개 젖힘/숙임 여부.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("이완시 팔꿈치 90도.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("가슴의 충분한 이동")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("손의 위치 가슴 중앙 여부.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("고개 젖힘/숙임 여부.")
             }
             "라잉 레그 레이즈" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("허리 지면 고정.")
@@ -208,67 +213,67 @@ class PoseClassifier(
                 if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("고개 숙임 여부.")
             }
             "바이시클 크런치" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("허리 지면 고정.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("수축시 무릎 엉덩이 지남.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("견갑골이 지면으로부터 충분히올라옴.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("허리 지면 고정.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("수축시 무릎 엉덩이 지남.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("견갑골이 지면으로부터 충분히올라옴.")
             }
             "사이드 런지" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("몸통 발 무릎 방향 일치여부.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("뒤다리 무릎 각도 90도")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("몸통 발 무릎 방향 일치여부.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("뒤다리 무릎 각도 90도")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
             }
             "스탠딩 사이드 크런치" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("시선 정면 유지.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("수축시 무릎과 팔꿈치가 충분히 가까움")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("무릎이 몸통 측면에서 올라오는지 여부.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("양 손이 머리 뒤에 위치")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("시선 정면 유지.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("수축시 무릎과 팔꿈치가 충분히 가까움")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎이 몸통 측면에서 올라오는지 여부.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("양 손이 머리 뒤에 위치")
             }
             "스텝 백워드 다이나믹 런지" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("몸통 발 무릎 방향 일치여부.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("뒤다리 무릎 각도 90도")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("몸통 발 무릎 방향 일치여부.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("뒤다리 무릎 각도 90도")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
             }
             "스텝 포워드 다이나믹 런지" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("몸통 발 무릎 방향 일치여부.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("뒤다리 무릎 각도 90도")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("몸통 발 무릎 방향 일치여부.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("뒤다리 무릎 각도 90도")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
             }
             "시저크로스" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("허리 지면 고정")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("수축 시 양무릎 교차")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("시선 배꼽 고정")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("다리와 지면 사이 적당한 거리.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("무릎 너무 굽히지 않음")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("허리 지면 고정")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("수축 시 양무릎 교차")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("시선 배꼽 고정")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("다리와 지면 사이 적당한 거리.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎 너무 굽히지 않음")
             }
             "크런치" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("허리 지면 고정")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("견갑골이 지면으로부터 충분히 올라옴")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("어깨반동 없음")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("이완시 긴장 유지.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("허리 지면 고정")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("견갑골이 지면으로부터 충분히 올라옴")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("어깨반동 없음")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("이완시 긴장 유지.")
             }
             "크로스 런지" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("몸통 앞발 앞무릎 방향 일치여부")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("상체 정면 균형잡기")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("몸통 앞발 앞무릎 방향 일치여부")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("상체 정면 균형잡기")
             }
             "푸쉬업" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("이완시 팔꿈치 90도.")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("가슴의 충분한 이동")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("손의 위치 가슴 중앙 여부.")
-                if (output.getOrNull(4) ?: 0f >= 0.5f) correctConditions++ else feedback.add("고개 젖힘/숙임 여부.")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("이완시 팔꿈치 90도.")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("가슴의 충분한 이동")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("손의 위치 가슴 중앙 여부.")
+                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("고개 젖힘/숙임 여부.")
             }
             "힙쓰러스트" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("수축시 무릎부터 어깨까지 일자")
-                if (output.getOrNull(1) ?: 0f >= 0.5f) correctConditions++ else feedback.add("이완 시 긴장 유지")
-                if (output.getOrNull(2) ?: 0f >= 0.5f) correctConditions++ else feedback.add("고개 들지 않기")
+                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("수축시 무릎부터 어깨까지 일자")
+                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("이완 시 긴장 유지")
+                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("고개 들지 않기")
             }
         }
 
