@@ -30,10 +30,11 @@ import com.example.myapplication.ui.screens.mileage.*
 import com.example.myapplication.ui.screens.profile.*
 import com.example.myapplication.ui.screens.record.*
 import com.example.myapplication.ui.screens.exercise.ExerciseMode
-import com.example.myapplication.ui.screens.result.ResultScreen // ⭐️ 1. ResultScreen 임포트
+import com.example.myapplication.ui.screens.result.ResultScreen
+import com.example.myapplication.ui.screens.guide.GuideScreen // ⭐️ GuideScreen 임포트
 
 /**
- * HomeScreen (수정 없음)
+ * HomeScreen (가이드 버튼 추가를 위해 onGuideClick 파라미터 추가)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,7 +42,8 @@ fun HomeScreen(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onExerciseClick: (String, Long?) -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onGuideClick: () -> Unit = {}  // ⭐️ 가이드 버튼 클릭 핸들러
 ) {
     val tabTitles = listOf("홈", "운동목록", "마일리지", "기록확인", "회원정보")
 
@@ -59,7 +61,10 @@ fun HomeScreen(
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
             when (selectedTab) {
-                0 -> HomeTab(onTabSelected = onTabSelected)
+                0 -> HomeTab(
+                    onTabSelected = onTabSelected,
+                    onGuideClick = onGuideClick  // ⭐️ 가이드 클릭 전달
+                )
                 1 -> ExerciseListTab(
                     onExerciseClick = { name, id -> onExerciseClick(name, id) },
                     onTabSelected = onTabSelected
@@ -85,16 +90,24 @@ fun AppNavHost(navController: NavHostController) {
         startDestination = AppRoutes.AUTH_GRAPH
     ) {
 
-        // --- 1. 인증 그래프 (수정 없음) ---
+        // --- 1. 인증 그래프 ---
         navigation(
             startDestination = AppRoutes.START,
             route = AppRoutes.AUTH_GRAPH
         ) {
             composable(AppRoutes.START) {
                 StartScreen(
-                    onLogin = {
-                        navController.navigate(AppRoutes.HOME) {
-                            popUpTo(AppRoutes.AUTH_GRAPH) { inclusive = true }
+                    onLogin = { isFirstLogin ->
+                        if (isFirstLogin) {
+                            // ⭐️ 최초 로그인이면 가이드로
+                            navController.navigate("${AppRoutes.GUIDE}?fromLogin=true") {
+                                popUpTo(AppRoutes.AUTH_GRAPH) { inclusive = true }
+                            }
+                        } else {
+                            // 기존 사용자는 바로 홈으로
+                            navController.navigate(AppRoutes.HOME) {
+                                popUpTo(AppRoutes.AUTH_GRAPH) { inclusive = true }
+                            }
                         }
                     },
                     onSignup = { navController.navigate(AppRoutes.SIGNUP) },
@@ -107,7 +120,28 @@ fun AppNavHost(navController: NavHostController) {
             composable(AppRoutes.CHANGE_PASSWORD) { ChangePasswordScreen(onBack = { navController.popBackStack() }) }
         }
 
-        // --- 2. 메인 앱 화면 (수정 없음) ---
+        // ⭐️ 가이드 화면 추가
+        composable(
+            route = AppRoutes.GUIDE_ROUTE,
+            arguments = listOf(
+                navArgument("fromLogin") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { backStackEntry ->
+            val fromLogin = backStackEntry.arguments?.getBoolean("fromLogin") ?: false
+            GuideScreen(
+                fromLogin = fromLogin,
+                onFinish = {
+                    navController.navigate(AppRoutes.HOME) {
+                        popUpTo(AppRoutes.GUIDE) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // --- 2. 메인 앱 화면 ---
         composable(AppRoutes.HOME) {
             var selectedTab by remember { mutableStateOf(0) }
             HomeScreen(
@@ -121,11 +155,15 @@ fun AppNavHost(navController: NavHostController) {
                     navController.navigate(AppRoutes.AUTH_GRAPH) {
                         popUpTo(AppRoutes.HOME) { inclusive = true }
                     }
+                },
+                onGuideClick = {
+                    // ⭐️ 가이드 버튼 클릭 시
+                    navController.navigate("${AppRoutes.GUIDE}?fromLogin=false")
                 }
             )
         }
 
-        // --- 3. 상세/카메라 화면 (수정 없음) ---
+        // --- 3. 상세/카메라 화면 ---
         composable(
             route = AppRoutes.EXERCISE_DETAIL_ROUTE,
             arguments = listOf(
@@ -187,7 +225,7 @@ fun AppNavHost(navController: NavHostController) {
             )
         }
 
-        // ⭐️ 2. [추가] ResultScreen을 NavHost에 등록
+        // ResultScreen
         composable(
             route = AppRoutes.RESULT_SCREEN_ROUTE,
             arguments = listOf(
@@ -217,11 +255,7 @@ fun AppNavHost(navController: NavHostController) {
     }
 }
 
-// ⭐️ 3. [삭제] 불필요한 Competition 함수 삭제
-// @Composable
-// fun Competition(x0: Nothing?) { ... }
-
-// --- Preview 함수들 (수정 없음) ---
+// --- Preview 함수들 ---
 @Preview(showBackground = true)
 @Composable
 fun PreviewExerciseListTab() {

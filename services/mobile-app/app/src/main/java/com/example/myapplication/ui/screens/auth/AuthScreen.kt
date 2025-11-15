@@ -54,15 +54,30 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.example.myapplication.data.*
 import com.example.myapplication.network.RetrofitClient
 import com.example.myapplication.ui.components.DatePickerDialog
-// ⬇️ import 추가
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.platform.LocalContext
 import java.util.Calendar
 
+// ⭐️ SharedPreferences 키 상수
+private const val PREFS_NAME = "PerfectFitPrefs"
+private const val KEY_USER_ID_PREFIX = "has_logged_in_"
+
+// ⭐️ 최초 로그인 체크 함수
+private fun isFirstLogin(context: Context, userId: String): Boolean {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    return !prefs.getBoolean(KEY_USER_ID_PREFIX + userId, false)
+}
+
+// ⭐️ 로그인 완료 후 호출하는 함수
+private fun markUserAsLoggedIn(context: Context, userId: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().putBoolean(KEY_USER_ID_PREFIX + userId, true).apply()
+}
+
 @Composable
 fun StartScreen(
-    onLogin: () -> Unit,
+    onLogin: (isFirstLogin: Boolean) -> Unit,  // ⭐️ 최초 로그인 여부 전달
     onSignup: () -> Unit,
     onFindId: () -> Unit,
     onChangePassword: () -> Unit
@@ -73,11 +88,10 @@ fun StartScreen(
     var showLoginFailDialog by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
+    var isFirstTimeLogin by remember { mutableStateOf(false) }  // ⭐️ 최초 로그인 여부 저장
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val calendar = remember { Calendar.getInstance() }
-
-
 
     Box(
         modifier = Modifier
@@ -175,6 +189,14 @@ fun StartScreen(
 
                                         isLoading = false
                                         if (response.success) {
+                                            // ⭐️ 최초 로그인 체크
+                                            isFirstTimeLogin = isFirstLogin(context, id)
+
+                                            // ⭐️ 로그인 완료 마킹
+                                            markUserAsLoggedIn(context, id)
+
+                                            Log.d("Login", "✅ 최초 로그인 여부: $isFirstTimeLogin")
+
                                             showLoginDialog = true
                                         } else {
                                             errorMessage = response.message
@@ -249,11 +271,16 @@ fun StartScreen(
         AlertDialog(
             onDismissRequest = { showLoginDialog = false },
             title = { Text("로그인 성공") },
-            text = { Text("로그인에 성공했습니다.") },
+            text = {
+                Text(
+                    if (isFirstTimeLogin) "로그인에 성공했습니다.\n앱 사용법을 안내해드리겠습니다."
+                    else "로그인에 성공했습니다."
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showLoginDialog = false
-                    onLogin()
+                    onLogin(isFirstTimeLogin)  // ⭐️ 최초 로그인 여부 전달
                 }) {
                     Text("확인")
                 }

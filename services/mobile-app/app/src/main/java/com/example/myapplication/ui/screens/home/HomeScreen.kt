@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +63,10 @@ private fun getMockChallenges(): List<Challenge> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeTab(onTabSelected: (Int) -> Unit) {
+fun HomeTab(
+    onTabSelected: (Int) -> Unit,
+    onGuideClick: () -> Unit = {}  // ⭐️ 가이드 버튼 클릭 핸들러
+) {
     var userNickname by remember { mutableStateOf("사용자") }
     var userMileage by remember { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
@@ -72,7 +76,14 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
     var isRefreshing by remember { mutableStateOf(false) }
     var showErrorDialog by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
-    var isUsingMockData by remember { mutableStateOf(false) }  // ✅ Mock 데이터 사용 여부
+    var isUsingMockData by remember { mutableStateOf(false) }
+
+    // ⭐️ 오늘의 운동 결과 상태
+    var todayTotalCount by remember { mutableStateOf(0) }
+    var todayTotalMinutes by remember { mutableStateOf(0) }
+    var todayAvgAccuracy by remember { mutableStateOf(0) }
+    var isTodayStatsLoading by remember { mutableStateOf(true) }
+
     val scope = rememberCoroutineScope()
 
     // 사용자 정보 로드 함수
@@ -124,7 +135,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
 
                 if (challengesResponse.success) {
                     if (challengesResponse.challenges.isEmpty()) {
-                        // ✅ 빈 목록이면 Mock 데이터 사용
                         Log.w("HomeTab", "⚠️ 챌린지 목록 비어있음 - Mock 데이터 사용")
                         challenges = getMockChallenges()
                         isUsingMockData = true
@@ -136,7 +146,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                             .sumOf { it.rewardMileage }
                         Log.d("HomeTab", "✅ 챌린지: ${challenges.size}개, 오늘 획득: ${totalEarnedToday}P")
 
-                        // 각 챌린지 상태 로그
                         challenges.forEach { challenge ->
                             Log.d("HomeTab", "  - ${challenge.questTitle}: ${challenge.currentValue}/${challenge.targetValue} (${challenge.status})")
                         }
@@ -164,18 +173,96 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
         }
     }
 
+    // ⭐️ 오늘의 운동 통계 로드 함수
+    fun loadTodayStats() {
+        scope.launch {
+            try {
+                val token = RetrofitClient.accessToken
+                if (token.isNullOrEmpty()) {
+                    Log.w("HomeTab", "⚠️ 토큰 없음 - 오늘의 운동 통계 로드 불가")
+                    isTodayStatsLoading = false
+                    return@launch
+                }
+
+                isTodayStatsLoading = true
+                val fullToken = "Bearer $token"
+
+                Log.d("HomeTab", "📊 오늘의 운동 통계 요청 시작")
+
+                // 오늘 날짜의 운동 기록 조회 (페이지 1만)
+                val response = RetrofitClient.apiService.getExerciseRecords(
+                    token = fullToken,
+                    page = 1,
+                    exerciseId = null  // 전체 운동
+                )
+
+                if (response.success && response.data != null) {
+                    val records = response.data.records
+
+                    // 오늘 날짜 필터링
+                    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                        .format(java.util.Date())
+
+                    val todayRecords = records.filter { record ->
+                        record.startedAt.startsWith(today)
+                    }
+
+                    Log.d("HomeTab", "✅ 전체 기록: ${records.size}개, 오늘 기록: ${todayRecords.size}개")
+
+                    if (todayRecords.isNotEmpty()) {
+                        // 총 횟수 계산
+                        todayTotalCount = todayRecords.sumOf { it.totalCount }
+
+                        // 총 시간 계산 (초 → 분)
+                        val totalSeconds = todayRecords.sumOf { it.totalDurationSec }
+                        todayTotalMinutes = totalSeconds / 60
+
+                        // 평균 정확도 계산
+                        todayAvgAccuracy = if (todayRecords.isNotEmpty()) {
+                            (todayRecords.map { it.avgAccuracy }.average()).toInt()
+                        } else {
+                            0
+                        }
+
+                        Log.d("HomeTab", "📊 오늘의 통계:")
+                        Log.d("HomeTab", "  - 총 횟수: ${todayTotalCount}회")
+                        Log.d("HomeTab", "  - 총 시간: ${todayTotalMinutes}분 (${totalSeconds}초)")
+                        Log.d("HomeTab", "  - 평균 정확도: ${todayAvgAccuracy}%")
+                    } else {
+                        Log.d("HomeTab", "ℹ️ 오늘 운동 기록이 없습니다")
+                        todayTotalCount = 0
+                        todayTotalMinutes = 0
+                        todayAvgAccuracy = 0
+                    }
+                } else {
+                    Log.w("HomeTab", "⚠️ 운동 기록 조회 실패")
+                }
+
+                isTodayStatsLoading = false
+            } catch (e: retrofit2.HttpException) {
+                Log.e("HomeTab", "❌ 오늘의 운동 통계 HTTP 에러: ${e.code()}")
+                isTodayStatsLoading = false
+            } catch (e: Exception) {
+                Log.e("HomeTab", "❌ 오늘의 운동 통계 로드 실패: ${e.message}")
+                isTodayStatsLoading = false
+            }
+        }
+    }
+
     // 전체 새로고침 함수
     fun refreshAll() {
         Log.d("HomeTab", "🔄 전체 새로고침 시작")
         isRefreshing = true
         loadUserInfo()
         loadChallenges()
+        loadTodayStats()  // ⭐️ 오늘의 운동 통계도 새로고침
     }
 
     // 초기 로드
     LaunchedEffect(Unit) {
         loadUserInfo()
         loadChallenges()
+        loadTodayStats()  // ⭐️ 오늘의 운동 통계 로드
     }
 
     LazyColumn(
@@ -185,7 +272,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 사용자 인사 카드
+        // ⭐️ 가이드 버튼이 포함된 사용자 인사 카드
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -203,7 +290,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("안녕하세요!", fontSize = 16.sp, color = Color.White.copy(alpha = 0.9f))
                             if (isLoading) {
                                 CircularProgressIndicator(
@@ -215,7 +302,24 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                                 Text("${userNickname}님", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
-                        Text("👤", fontSize = 56.sp)
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // ⭐️ 가이드 버튼 추가
+                            IconButton(
+                                onClick = onGuideClick,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.2f))
+                            ) {
+                                Text("📖", fontSize = 20.sp)
+                            }
+
+                            Text("👤", fontSize = 56.sp)
+                        }
                     }
                 }
             }
@@ -259,40 +363,100 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
-                    Text("오늘의 운동 결과", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 20.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AccentOrange.copy(alpha = 0.1f))
-                                .padding(16.dp)
-                        ) {
-                            Text("횟수", fontSize = 12.sp, color = Color.Gray)
-                            Text("0회", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
+                        Text(
+                            "오늘의 운동 결과",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        // ⭐️ 새로고침 버튼
+                        if (isTodayStatsLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
                         }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    if (isTodayStatsLoading && todayTotalCount == 0) {
+                        // 로딩 중
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AccentGreen.copy(alpha = 0.1f))
-                                .padding(16.dp)
+                                .fillMaxWidth()
+                                .height(100.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("시간", fontSize = 12.sp, color = Color.Gray)
-                            Text("0분", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
+                            CircularProgressIndicator()
                         }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PrimaryBlue.copy(alpha = 0.1f))
-                                .padding(16.dp)
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            Text("정확도", fontSize = 12.sp, color = Color.Gray)
-                            Text("0%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AccentOrange.copy(alpha = 0.1f))
+                                    .padding(16.dp)
+                            ) {
+                                Text("횟수", fontSize = 12.sp, color = Color.Gray)
+                                Text(
+                                    "${todayTotalCount}회",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AccentOrange
+                                )
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AccentGreen.copy(alpha = 0.1f))
+                                    .padding(16.dp)
+                            ) {
+                                Text("시간", fontSize = 12.sp, color = Color.Gray)
+                                Text(
+                                    "${todayTotalMinutes}분",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AccentGreen
+                                )
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(PrimaryBlue.copy(alpha = 0.1f))
+                                    .padding(16.dp)
+                            ) {
+                                Text("정확도", fontSize = 12.sp, color = Color.Gray)
+                                Text(
+                                    "${todayAvgAccuracy}%",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryBlue
+                                )
+                            }
+                        }
+
+                        // ⭐️ 오늘 운동 기록이 없을 때 안내 메시지
+                        if (todayTotalCount == 0 && !isTodayStatsLoading) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                "오늘은 아직 운동 기록이 없습니다",
+                                fontSize = 12.sp,
+                                color = Color.Gray,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
@@ -318,7 +482,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         ) {
                             Text("📋 오늘의 챌린지", fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
-                            // ✅ Mock 데이터 표시
                             if (isUsingMockData) {
                                 Card(
                                     colors = CardDefaults.cardColors(
@@ -356,7 +519,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                                 }
                             }
 
-                            // 새로고침 버튼
                             IconButton(
                                 onClick = { refreshAll() },
                                 enabled = !isRefreshing
@@ -373,7 +535,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         }
                     }
 
-                    // ✅ Mock 데이터 안내 메시지
                     if (isUsingMockData) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Card(
@@ -413,7 +574,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
                         challenges.forEach { challenge ->
                             ChallengeItem(
                                 challenge = challenge,
-                                isMockData = isUsingMockData  // ✅ Mock 여부 전달
+                                isMockData = isUsingMockData
                             )
                             if (challenge != challenges.last()) {
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -425,7 +586,6 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
         }
     }
 
-    // 에러 다이얼로그
     if (showErrorDialog) {
         AlertDialog(
             onDismissRequest = { showErrorDialog = false },
@@ -443,7 +603,7 @@ fun HomeTab(onTabSelected: (Int) -> Unit) {
 @Composable
 fun ChallengeItem(
     challenge: Challenge,
-    isMockData: Boolean = false  // ✅ Mock 여부
+    isMockData: Boolean = false
 ) {
     val progressPercentage = (challenge.currentValue.toFloat() / challenge.targetValue.toFloat()).coerceIn(0f, 1f)
     val isCompleted = challenge.isCompleted
@@ -454,7 +614,7 @@ fun ChallengeItem(
             .clip(RoundedCornerShape(12.dp))
             .background(
                 if (isCompleted) AccentGreen.copy(alpha = 0.1f)
-                else if (isMockData) Color(0xFFFFF3E0)  // ✅ Mock은 연한 주황색
+                else if (isMockData) Color(0xFFFFF3E0)
                 else LightGray
             )
             .padding(16.dp),
