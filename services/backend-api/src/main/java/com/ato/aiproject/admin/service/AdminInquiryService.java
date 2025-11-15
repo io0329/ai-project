@@ -107,15 +107,30 @@ public class AdminInquiryService {
      */
     private List<Suggestion> filterByInquiryStatus(List<Suggestion> suggestions, String inquiryStatus) {
         switch (inquiryStatus.toLowerCase()) {
+            case "완료":
             case "등록":
-                // 답변이 있는 문의
+                // 답변이 있는 문의 (COMPLETED)
                 return suggestions.stream()
                         .filter(s -> suggestionReplyRepository.findBySuggestion(s).isPresent())
                         .collect(Collectors.toList());
+            case "대기중":
             case "미등록":
-                // 답변이 없는 문의
+                // 답변이 없고 1시간 미만인 문의 (PENDING)
                 return suggestions.stream()
                         .filter(s -> suggestionReplyRepository.findBySuggestion(s).isEmpty())
+                        .filter(s -> {
+                            LocalDateTime oneHourAgo = LocalDateTime.now().minusHours(1);
+                            return s.getCreatedAt().isAfter(oneHourAgo);
+                        })
+                        .collect(Collectors.toList());
+            case "처리중":
+                // 답변이 없고 1시간 이상 경과한 문의 (IN_PROGRESS)
+                return suggestions.stream()
+                        .filter(s -> suggestionReplyRepository.findBySuggestion(s).isEmpty())
+                        .filter(s -> {
+                            LocalDateTime oneHourAgo = LocalDateTime.now().minusHours(1);
+                            return s.getCreatedAt().isBefore(oneHourAgo) || s.getCreatedAt().isEqual(oneHourAgo);
+                        })
                         .collect(Collectors.toList());
             case "전체":
             default:
@@ -127,13 +142,38 @@ public class AdminInquiryService {
      * Suggestion 엔티티를 AdminInquiryItemDto로 변환
      */
     private AdminInquiryItemDto convertToAdminInquiryItemDto(Suggestion suggestion) {
+        // 문의 상태 계산
+        String status = calculateInquiryStatus(suggestion);
+        
         return AdminInquiryItemDto.builder()
                 .inquiry_id(suggestion.getId())
                 .category(suggestion.getCategory().name())
                 .title(suggestion.getTitle())
                 .user_nickname(suggestion.getUser().getNickname())
                 .created_at(suggestion.getCreatedAt().format(DATE_FORMATTER))
+                .status(status)
                 .build();
+    }
+    
+    /**
+     * 문의 상태 계산
+     * @param suggestion 문의
+     * @return PENDING(대기중), IN_PROGRESS(처리중), COMPLETED(완료)
+     */
+    private String calculateInquiryStatus(Suggestion suggestion) {
+        // 답변이 있으면 완료
+        Optional<SuggestionReply> reply = suggestionReplyRepository.findBySuggestion(suggestion);
+        if (reply.isPresent()) {
+            return "COMPLETED";
+        }
+        
+        // 답변이 없으면 생성 시간으로 판단
+        LocalDateTime oneHourAgo = LocalDateTime.now().minusHours(1);
+        if (suggestion.getCreatedAt().isAfter(oneHourAgo)) {
+            return "PENDING";  // 1시간 미만: 대기중
+        } else {
+            return "IN_PROGRESS";  // 1시간 이상: 처리중
+        }
     }
     
     /**
@@ -187,6 +227,9 @@ public class AdminInquiryService {
                     .build();
         }
         
+        // 문의 상태 계산
+        String status = calculateInquiryStatus(suggestion);
+        
         // 문의 상세 정보
         return AdminInquiryDetailDto.builder()
                 .inquiry_id(suggestion.getId())
@@ -195,6 +238,7 @@ public class AdminInquiryService {
                 .title(suggestion.getTitle())
                 .content(suggestion.getContent())
                 .created_at(suggestion.getCreatedAt().format(DATE_FORMATTER))
+                .status(status)
                 .replies_detail(repliesDetail)
                 .build();
     }
