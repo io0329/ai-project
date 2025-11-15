@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.screens.guide
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,18 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
+import com.example.myapplication.R
 import com.example.myapplication.ui.theme.*
 
 // 가이드 페이지 데이터 클래스
 data class GuidePage(
     val title: String,
     val description: String,
-    val imageRes: Int? = null,  // 이미지 리소스 ID (선택적)
-    val emoji: String? = null   // 이미지 대신 이모지 사용 가능
+    val imageRes: Int  // ⭐️ 이미지 리소스 ID (필수)
 )
 
 @Composable
@@ -38,32 +41,32 @@ fun GuideScreen(
             GuidePage(
                 title = "운동 목록",
                 description = "다양한 운동을 선택하여\n정확한 자세로 운동하세요",
-                emoji = "🏃"
+                imageRes = R.drawable.guide_1  // ⭐️ 실제 이미지 파일
             ),
             GuidePage(
                 title = "AI 자세 교정",
                 description = "실시간 AI가 운동 자세를\n분석하고 피드백을 제공합니다",
-                emoji = "🤖"
+                imageRes = R.drawable.guide_2
             ),
             GuidePage(
                 title = "운동 기록",
                 description = "운동 횟수, 시간, 정확도를\n자동으로 기록합니다",
-                emoji = "📊"
+                imageRes = R.drawable.guide_3
             ),
             GuidePage(
                 title = "마일리지 적립",
                 description = "운동할 때마다 마일리지를 적립하고\n새로운 운동을 해금하세요",
-                emoji = "💰"
+                imageRes = R.drawable.guide_4
             ),
             GuidePage(
                 title = "챌린지 도전",
                 description = "일일 챌린지를 완료하고\n더 많은 마일리지를 획득하세요",
-                emoji = "🎯"
+                imageRes = R.drawable.guide_5
             ),
             GuidePage(
                 title = "운동 통계",
                 description = "운동 기록을 분석하여\n나의 성장을 확인하세요",
-                emoji = "📈"
+                imageRes = R.drawable.guide_6
             )
         )
     }
@@ -210,22 +213,15 @@ fun GuideContentStep(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // 이미지 또는 이모지
-            if (page.emoji != null) {
-                Text(
-                    page.emoji,
-                    fontSize = 120.sp,
-                    modifier = Modifier.padding(bottom = 32.dp)
-                )
-            } else if (page.imageRes != null) {
-                // 실제 이미지 리소스가 있다면 여기서 표시
-                // Image(painter = painterResource(id = page.imageRes), ...)
-                Text(
-                    "🖼️",
-                    fontSize = 120.sp,
-                    modifier = Modifier.padding(bottom = 32.dp)
-                )
-            }
+            // ⭐️ 실제 이미지 표시
+            Image(
+                painter = painterResource(id = page.imageRes),
+                contentDescription = page.title,
+                modifier = Modifier
+                    .size(500.dp)
+                    .padding(bottom = 64.dp),
+                contentScale = ContentScale.Fit
+            )
 
             Text(
                 page.title,

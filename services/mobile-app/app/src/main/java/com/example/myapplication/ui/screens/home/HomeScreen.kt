@@ -3,6 +3,7 @@ import com.example.myapplication.data.*
 import com.example.myapplication.network.RetrofitClient
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -307,15 +308,28 @@ fun HomeTab(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // ⭐️ 가이드 버튼 추가
-                            IconButton(
-                                onClick = onGuideClick,
+                            // ⭐️ 가이드 버튼 개선
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(Color.White.copy(alpha = 0.2f))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    ) {
+                                        onGuideClick()
+                                    }
                             ) {
-                                Text("📖", fontSize = 20.sp)
+                                Text("📖", fontSize = 28.sp)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    "가이드",
+                                    fontSize = 11.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
 
                             Text("👤", fontSize = 56.sp)
