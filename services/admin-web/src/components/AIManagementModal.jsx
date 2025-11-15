@@ -22,7 +22,7 @@ const AIManagementModal = ({ isOpen, onClose, onTrainingStarted }) => {
         try {
           // [API] GET /api/admin/exercises
           const response = await axios.get(
-            "/api/admin/exercises",
+            "http://localhost:8080/api/admin/exercises",
             {
               headers: { Authorization: `Bearer ${token}` },
             }
@@ -60,7 +60,7 @@ const AIManagementModal = ({ isOpen, onClose, onTrainingStarted }) => {
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "/api/admin/training-models";
+    const API_URL = "http://localhost:8080/api/admin/training-models";
 
     try {
       // [API] POST /api/admin/training-models

@@ -67,7 +67,7 @@ const CreateUserModal = ({ onClose }) => {
 
     setIsSaving(true);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "/api/admin/users";
+    const API_URL = "http://localhost:8080/api/admin/users";
 
     const payload = {
       login_id: formData.login_id,

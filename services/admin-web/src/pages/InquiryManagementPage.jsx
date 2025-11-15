@@ -5,7 +5,7 @@ import {
   MailIcon,
   UserIcon,
   CheckCircleIcon,
-} from "../components/IconLibrary.jsx";
+} from "../components/IconLibrary"; // ⭐️ [FIX] .jsx 확장자 제거 (경로 오류 수정)
 
 /**
  * 5.4 InquiryManagementPage (GET /api/admin/inquiries - 158p)
@@ -15,6 +15,7 @@ import {
  * - 'useEffect'는 마운트 시 'filter' prop 기준으로 데이터를 가져오도록 수정
  * - 'handleSearch'는 'fetchInquiries'를 호출하여 필터링된 데이터를 다시 가져옴
  * - fetchInquiries와 handleSearch를 useCallback으로 래핑
+ * - [Fix] getStatusText가 "COMPLETED" (API 응답) 대신 "COMPLETE" (오타)를 확인하던 문제 수정
  */
 const InquiryManagementPage = ({
   onReplyClick,
@@ -41,7 +42,7 @@ const InquiryManagementPage = ({
     setIsLoading(true);
     setError(null);
     const token = localStorage.getItem("adminToken");
-    const API_URL = "/api/admin/inquiries";
+    const API_URL = "http://localhost:8080/api/admin/inquiries";
 
     const params = {
       page: filter.page,
@@ -75,9 +76,11 @@ const InquiryManagementPage = ({
         throw new Error("예상치 못한 응답 구조입니다.");
       }
 
+      // API 응답에 status("COMPLETED", "IN_PROGRESS")가 포함되어 있으므로
+      // '처리중'으로 강제 주입하는 대신, 원본 status를 유지하거나 기본값 처리
       const processedInquiries = inquiryList.map((inquiry) => ({
         ...inquiry,
-        status: inquiry.status || "처리중",
+        status: inquiry.status || "IN_PROGRESS", // API 응답이 없을 경우 기본값
       }));
 
       setInquiries(processedInquiries);
@@ -126,16 +129,10 @@ const InquiryManagementPage = ({
       return "등록";
     }
 
-    // ⭐️ [MODIFIED] API 응답의 'status' 필드를 신뢰
-    // 백엔드 API가 inquiry_status='등록'으로 필터링하면 '답변 완료' 문의만 보냄
-    // 'status' 필드가 DTO에 없으므로, 'replies_detail' 유무로 판단해야 하나
-    // 현재 코드는 'status'를 '처리중'으로 강제 주입하고 있음 (fetchInquiries)
-    // -> 이 로직을 유지하되, draftReplies를 우선시
-
-    // ⭐️ [FIX] 백엔드 DTO(158p)에 status가 없으므로, API 응답에 status 필드가 없을 수 있음
-    // fetchInquiries에서 '처리중'으로 기본값을 설정한 것을 사용
-    if (filter.inquiry_status === "등록") return "답변 완료";
-    if (filter.inquiry_status === "미등록") return "처리중";
+    // ⭐️ [FIX] 오타 수정: "COMPLETE" -> "COMPLETED"
+    // 사용자가 제공한 API 응답(status: "COMPLETED")과 일치시킴
+    if (inquiry.status === "COMPLETED") return "답변 완료";
+    if (inquiry.status === "IN_PROGRESS") return "처리중";
 
     // '전체' 조회 시
     // ⭐️ DTO(158p)에 답변 여부 필드가 없으므로, '전체' 조회 시
