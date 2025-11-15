@@ -18,5 +18,6 @@ public class AdminInquiryItemDto {
     private String title;           // 문의 제목
     private String user_nickname;   // 작성자 닉네임
     private String created_at;      // 문의 작성 시간
+    private String status;          // 문의 상태 (PENDING, IN_PROGRESS, COMPLETED)
 }
 
