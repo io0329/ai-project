@@ -32,7 +32,7 @@ const ActivityLogPage = () => {
       if (showLoading) setIsLoading(true);
       setError(null);
       const token = localStorage.getItem("adminToken");
-      const API_URL = "/api/admin/logs/activities";
+      const API_URL = "http://localhost:8080/api/admin/logs/activities";
 
       // 백엔드 API 명세에 맞게 파라미터 구성
       const params = {
