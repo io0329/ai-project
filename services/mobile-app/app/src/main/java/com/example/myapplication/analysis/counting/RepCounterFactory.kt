@@ -59,7 +59,7 @@ object RepCounterFactory {
                     R_ELBOW, R_SHOULDER, R_HIP, // Right
                     30.0, 70.0) // 30(내림) -> 70(듦)
 
-            "힙 쓰러스트" -> // 엉덩이 각도 (엉덩이 들기)
+            "힙쓰러스트" -> // 엉덩이 각도 (엉덩이 들기)
                 SymmetricalExtensionCounter(
                     L_KNEE, L_HIP, L_SHOULDER, // Left
                     R_KNEE, R_HIP, R_SHOULDER, // Right

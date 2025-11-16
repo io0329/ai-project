@@ -31,6 +31,47 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.view.WindowManager
+import androidx.compose.foundation.lazy.LazyColumn // ❌ Unresolved reference: LazyColumn
+import androidx.compose.foundation.lazy.items    // ❌ Unresolved reference: items
+import androidx.compose.foundation.shape.RoundedCornerShape // ❌ Unresolved reference: RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.CircularProgressIndicator // 로딩 인디케이터
+import androidx.compose.material3.ButtonDefaults
+
+// ⭐️ 1. 비디오 파일과 서버 기록을 결합할 모델 정의
+// (com.example.myapplication.data.ExerciseRecordItem 모델이 존재한다고 가정)
+data class LocalVideoRecord(
+    val file: File,
+    val recordItem: com.example.myapplication.data.ExerciseRecordItem?
+)
+
+// ⭐️ 2. RecordScreen.kt의 mapToUiModel 로직을 활용한 기록 표시 정보 유틸리티
+// (RecordScreen.kt에서 private 함수이므로, 필요한 로직만 재정의합니다.)
+data class RecordDisplayInfo(
+    val count: Int,
+    val time: String,
+    val accuracy: Int
+)
+
+// RecordScreen.kt의 mapToUiModel 내부 로직을 기반으로 작성
+fun mapToDisplayInfo(apiRecord: com.example.myapplication.data.ExerciseRecordItem): RecordDisplayInfo {
+    // RecordScreen.kt의 totalDurationSec, totalCount, avgAccuracy 사용 가정
+    val totalDurationSec = apiRecord.totalDurationSec
+    val timeDisplay = when {
+        totalDurationSec >= 60 -> "${totalDurationSec / 60}분"
+        totalDurationSec > 0 -> "${totalDurationSec}초"
+        else -> "0초"
+    }
+
+    return RecordDisplayInfo(
+        count = apiRecord.totalCount,
+        time = timeDisplay,
+        accuracy = apiRecord.avgAccuracy.toInt()
+    )
+}
+
 
 // (PoseFeedback, panelFor 함수는 수정 없음)
 data class PoseFeedback(
@@ -82,7 +123,9 @@ fun ExerciseCameraScreen(
 
     var pickedVideoUri by remember { mutableStateOf<Uri?>(null) }
     var askLoadDialog by remember { mutableStateOf(false) }
-
+    var loadableVideos by remember { mutableStateOf<List<File>>(emptyList()) }
+    var loadableVideoRecords by remember { mutableStateOf<List<LocalVideoRecord>?>(null) } // 로드된 영상 목록 상태
+    val list = loadableVideoRecords
     // (팝업 로직... 수정 없음)
     LaunchedEffect(exerciseMode) {
         if (exerciseMode is ExerciseMode.Record || exerciseMode is ExerciseMode.Competition) {
@@ -92,33 +135,88 @@ fun ExerciseCameraScreen(
             askLoadDialog = true
         } else { pickedVideoUri = null }
     }
-    if (askRecordDialog) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("영상 저장할까요?") },
-            text = { Text("현재 세션을 영상으로 저장할지 선택하세요.") },
-            confirmButton = { TextButton({ shouldRecord = true; askRecordDialog = false }) { Text("예, 저장") } },
-            dismissButton  = { TextButton({ shouldRecord = false; askRecordDialog = false }) { Text("아니오") } }
-        )
-    }
     if (askLoadDialog) {
+        val authToken = RetrofitClient.accessToken // RetrofitClient.accessToken을 사용한다고 가정
+
+        // 1. 데이터 로드 시작
+        LaunchedEffect(Unit) {
+            // 로딩 시작 (null로 설정)
+            loadableVideoRecords = null
+            loadableVideoRecords = loadMatchedVideos(context, exerciseName, authToken)
+        }
+
         AlertDialog(
-            onDismissRequest = {},
-            title = { Text("기존 영상 불러오기") },
-            text = { Text("경쟁 모드입니다. 기존 영상을 불러와 비교하시겠어요?") },
-            confirmButton = {
-                TextButton({
-                    askLoadDialog = false
-                    val all = MediaRepository.listVideos(context)
-                    val filtered = all.filter { it.name.startsWith(exerciseName.lowercase()) }
-                    if (filtered.isNotEmpty()) pickedVideoUri = Uri.fromFile(filtered.first())
-                    else Toast.makeText(context, "해당 운동의 저장된 영상이 없습니다.", Toast.LENGTH_SHORT).show()
-                }) { Text("예, 불러오기") }
+            onDismissRequest = { askLoadDialog = false; loadableVideoRecords = null },
+            title = { Text("비교할 영상 선택") },
+            text = {
+                val list = loadableVideoRecords
+
+                if (list == null) {
+                    // 로딩 중
+                    Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else if (list.isEmpty()) {
+                    Text("해당 운동의 저장된 영상이 없거나, 기록 로드에 실패했습니다.")
+                } else {
+                    // 2. 영상 목록 표시
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), // 다이얼로그 크기 조절을 위해 높이 제한
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(list) { videoRecord ->
+                            val recordInfo = videoRecord.recordItem?.let { mapToDisplayInfo(it) }
+
+                            // 영상 하나를 선택하는 버튼 UI
+                            Button(
+                                onClick = {
+                                    pickedVideoUri = Uri.fromFile(videoRecord.file)
+                                    askLoadDialog = false
+                                    loadableVideoRecords = null // 리스트 초기화
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)),
+                                contentPadding = PaddingValues(12.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    // 파일 이름 (예: pushup_20251116_213000.mp4)
+                                    Text(
+                                        text = videoRecord.file.name,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    // ⭐️ 기록 정보 표시
+                                    if (recordInfo != null) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("횟수: ${recordInfo.count}회", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                                            Text("시간: ${recordInfo.time}", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                                            Text("정확도: ${recordInfo.accuracy}%", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    } else {
+                                        Text("기록 정보 없음 (서버 미동기화)", fontSize = 12.sp, color = Color.Red)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             },
-            dismissButton = { TextButton({ askLoadDialog = false }) { Text("아니오") } }
+            confirmButton = {
+                TextButton(onClick = { askLoadDialog = false; loadableVideoRecords = null }) {
+                    Text(if (list?.isNotEmpty() == true) "선택 안 함" else "닫기")
+                }
+            }
         )
     }
-
     if (!askRecordDialog && !askLoadDialog) {
         LaunchedEffect(askRecordDialog, askLoadDialog) {
             if (!askRecordDialog && !askLoadDialog && startTime == null) {
@@ -302,6 +400,43 @@ private fun performBackAndPost(
     }
 }
 
+// ⭐️ 3. 로컬 비디오와 서버 기록을 매칭하여 불러오는 함수
+// (com.example.myapplication.network.RetrofitClient의 apiService를 사용한다고 가정)
+suspend fun loadMatchedVideos(
+    context: Context,
+    exerciseName: String,
+    authToken: String?
+): List<LocalVideoRecord> {
+    if (authToken.isNullOrBlank()) return emptyList()
+
+    // 1. 현재 운동명으로 필터링된 로컬 비디오 파일 목록을 가져옵니다.
+    val localFiles = MediaRepository.listVideos(context)
+        .filter { it.name.startsWith(exerciseName.lowercase()) }
+
+    // 2. 서버 기록을 불러옴 (비디오 경로 매칭을 위해 전체 기록 중 첫 페이지를 불러온다고 가정)
+    val serverRecords: List<com.example.myapplication.data.ExerciseRecordItem> = try {
+        val resp = RetrofitClient.apiService.getExerciseRecords(
+            token = "Bearer $authToken",
+            page = 1, // 첫 페이지 10개만 로드하는 것으로 가정 (성능을 위해 필요 시 페이지네이션 로직 확장 필요)
+            exerciseId = null
+        )
+        resp.data?.records ?: emptyList()
+    } catch (e: Exception) {
+        Log.e("ExerciseCameraScreen", "❌ 기록 로드 실패", e)
+        emptyList()
+    }
+
+    // 3. 서버 기록을 비디오 절대 경로(videoPath)로 매핑합니다.
+    val recordsByPath = serverRecords
+        .filter { !it.videoPath.isNullOrEmpty() }
+        .associateBy { it.videoPath!! }
+
+    // 4. 로컬 파일과 서버 기록을 매칭하여 반환합니다.
+    return localFiles.map { file ->
+        val record = recordsByPath[file.absolutePath]
+        LocalVideoRecord(file, record)
+    }
+}
 /* 화면 고정 유틸 (수정 없음) */
 @Composable
 fun LockScreenOrientation(orientation: Int) {
