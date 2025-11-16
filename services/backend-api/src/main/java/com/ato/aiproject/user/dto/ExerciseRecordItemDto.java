@@ -22,5 +22,6 @@ public class ExerciseRecordItemDto {
     private Integer total_duration_sec;
     private Integer total_count;
     private BigDecimal avg_accuracy;
+    private String video_path;
 }
 

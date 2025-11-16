@@ -1,4 +1,4 @@
-package com.ato.aiproject.user.dto;
+    package com.ato.aiproject.user.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;

@@ -113,6 +113,7 @@ public class RecordService {
                 .total_duration_sec(exerciseSet.getTotalDurationSec())
                 .total_count(exerciseSet.getTotalCount())
                 .avg_accuracy(exerciseSet.getAvgAccuracy())
+                .video_path(exerciseSet.getVideoPath())
                 .build();
     }
     
