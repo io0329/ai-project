@@ -4,13 +4,13 @@ import {
   UsersIcon,
   DumbbellIcon,
   MessageSquareIcon,
-} from "../components/IconLibrary.jsx"; // ⭐️ [FIX] .jsx 확장자 복원
+} from "../components/IconLibrary.jsx";
 
 /**
  * 5.1 DashboardPage (GET /api/admin/dashboard - 153p)
  * ⭐️ [UPDATE]
  * - 백엔드 응답 래핑(Wrapping)이 일정하지 않은 문제에 대응
- * - (response.data.dashboard_data 또는 response.data.data.dashboard_data 등)
+ * - 400/401 오류 발생 시 Interceptor가 처리할 수 있도록 오류를 re-throw
  */
 const DashboardPage = ({ onPageChange }) => {
   const [kpiData, setKpiData] = useState([]);
@@ -31,12 +31,11 @@ const DashboardPage = ({ onPageChange }) => {
         },
       });
 
-      // ⭐️ [FIX] 안전한 데이터 추출 로직 적용
-      const success = response.data?.success ?? true; // success 없으면 true로 간주
+      const success = response.data?.success ?? true;
       const data =
         response.data?.dashboard_data ??
         response.data?.data?.dashboard_data ??
-        response.data?.data; // 백엔드 래핑 대응
+        response.data?.data;
 
       if (success && data) {
         // KPI 데이터 구성
@@ -82,11 +81,24 @@ const DashboardPage = ({ onPageChange }) => {
       }
     } catch (err) {
       console.error("대시보드 API 오류:", err.response?.data || err.message);
-      setError("대시보드 정보를 불러오는 데 실패했습니다.");
+
+      // ⭐️ [FIX] 401 또는 (400 + 'JWT expired')일 때 적절한 오류 메시지 설정
+      const status = err.response ? err.response.status : 0;
+      const msg = err.response ? err.response.data?.message || "" : "";
+
+      if (status === 401 || (status === 400 && msg.includes("JWT expired"))) {
+        setError("세션이 만료되었습니다. 로그아웃됩니다...");
+      } else {
+        setError("대시보드 정보를 불러오는 데 실패했습니다.");
+      }
+
+      // ⭐️ [FIX] Interceptor(App.js)로 오류를 다시 던져서 전역 로그아웃 처리 실행
+      return Promise.reject(err);
+
     } finally {
       setIsLoading(false);
     }
-  }, []); // 의존성 배열 추가 (내부 의존성 없으므로 빈 배열)
+  }, []); // 의존성 배열 (내부 의존성 없으므로 빈 배열)
 
   useEffect(() => {
     fetchDashboardData();
@@ -156,7 +168,6 @@ const DashboardPage = ({ onPageChange }) => {
             전체 문의사항 관리 &gt;
           </button>
         </div>
-        {/* TODO: 일일 운동 실행 트렌드 (차트) - 데이터 미제공으로 현재는 제외 */}
       </div>
     </div>
   );

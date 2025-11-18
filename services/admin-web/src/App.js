@@ -20,8 +20,8 @@ import AIManagerPage from "./pages/AIManagerPage.jsx";
 import MemberDetailModal from "./components/MemberDetailModal.jsx";
 import ExerciseDetailModal from "./components/ExerciseDetailModal.jsx";
 import InquiryReplyModal from "./components/InquiryReplyModal.jsx";
-import CreateExerciseModal from "./components/CreateExerciseModal.jsx"; // ⭐️ [MODIFIED] 파일명 수정 및 import
-import CreateUserModal from "./components/CreateUserModal.jsx"; // ⭐️ [ADD] 신규 사용자 모달 import
+import CreateExerciseModal from "./components/CreateExerciseModal.jsx";
+import CreateUserModal from "./components/CreateUserModal.jsx";
 
 const useAuth = () => {
   const [userId, setUserId] = useState(() => {
@@ -59,10 +59,7 @@ const App = () => {
   const [detailState, setDetailState] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // ⭐️ [ADD] 문의사항 답변 임시 저장 (실시간 상태 변경용)
   const [draftReplies, setDraftReplies] = useState({});
-
-  // ⭐️ [ADD] 문의사항 관리 페이지 필터 상태 (State Hoisting)
   const [inquiryFilter, setInquiryFilter] = useState({
     page: 1,
     inquiry_status: "전체",
@@ -80,19 +77,28 @@ const App = () => {
           const status = error.response.status;
           const errorMessage = error.response.data?.message || "";
 
-          if (status === 401) {
-            console.error("인증 오류 (401):", errorMessage);
+          // ⭐️ [FIX] 401 오류 또는 (400 오류 + "JWT expired" 메시지)일 때 로그아웃 처리
+          if (
+            status === 401 ||
+            (status === 400 && errorMessage.includes("JWT expired"))
+          ) {
+            console.error(`인증/권한 오류 (${status}):`, errorMessage);
+
             if (
               errorMessage.includes("JWT expired") ||
               errorMessage.includes("expired") ||
               errorMessage.includes("유효하지 않은 토큰")
             ) {
-              setShowTokenExpiredAlert(true);
-              setTimeout(() => {
-                logout();
-                setShowTokenExpiredAlert(false);
-              }, 2000);
+              // 팝업 중복 방지 (showTokenExpiredAlert 상태 확인)
+              if (!showTokenExpiredAlert) {
+                setShowTokenExpiredAlert(true);
+                setTimeout(() => {
+                  logout(); // 로그아웃 실행
+                  setShowTokenExpiredAlert(false);
+                }, 2000);
+              }
             } else {
+              // 401이지만 토큰 만료가 아닌 다른 이유
               logout();
             }
           } else if (status === 403) {
@@ -102,6 +108,7 @@ const App = () => {
         } else if (error.message === "Network Error") {
           console.error("네트워크 오류: 서버에 연결할 수 없습니다.");
         }
+        // 오류를 Interceptor 체인 밖으로 다시 전달
         return Promise.reject(error);
       }
     );
@@ -109,7 +116,9 @@ const App = () => {
     return () => {
       axios.interceptors.response.eject(responseInterceptor);
     };
-  }, [logout]);
+    // ⭐️ [FIX] logout과 showTokenExpiredAlert를 의존성에 추가하여
+    // 상태 변경 시에도 인터셉터가 최신 상태를 참조하도록 함
+  }, [logout, showTokenExpiredAlert]);
 
   const handlePageChange = useCallback((pageName) => {
     setDetailState(null);
@@ -120,19 +129,16 @@ const App = () => {
     setDetailState({ name: modalName, id: itemId });
   }, []);
 
-  // ⭐️ [MODIFIED] 모달 닫기 핸들러
   const handleCloseDetail = useCallback(
     (didSaveOrWrite = false) => {
       setDetailState(null);
       if (didSaveOrWrite) {
-        // ⭐️ [MODIFIED] 저장 또는 '작성 중' 상태였으면 새로고침
         setRefreshKey((prevKey) => prevKey + 1);
       }
     },
-    [detailState]
+    [] // ⭐️ [FIX] detailState 의존성 제거 (불필요)
   );
 
-  // ⭐️ [ADD] 문의사항 답변 실시간 변경 핸들러
   const handleReplyChange = useCallback((inquiryId, content) => {
     setDraftReplies((prev) => ({
       ...prev,
@@ -164,7 +170,7 @@ const App = () => {
           <MemberManagementPage
             key={`member-${refreshKey}`}
             onDetailClick={(id) => handleDetailClick("MemberDetail", id)}
-            onAddClick={() => handleDetailClick("AddUser", null)} // ⭐️ [MODIFIED] '신규 사용자 추가' 모달 열기
+            onAddClick={() => handleDetailClick("AddUser", null)}
           />
         );
       case "ExerciseManagement":
@@ -172,7 +178,7 @@ const App = () => {
           <ExerciseManagementPage
             key={`exercise-${refreshKey}`}
             onDetailClick={(id) => handleDetailClick("ExerciseDetail", id)}
-            onAddClick={() => handleDetailClick("AddExercise", null)} // ⭐️ [MODIFIED] '신규 운동 추가' 모달 열기
+            onAddClick={() => handleDetailClick("AddExercise", null)}
           />
         );
       case "InquiryManagement":
@@ -211,10 +217,8 @@ const App = () => {
             onReplyChange={handleReplyChange}
           />
         );
-      // ⭐️ [MODIFIED] 신규 운동 추가 모달 렌더링 케이스
       case "AddExercise":
         return <CreateExerciseModal onClose={handleCloseDetail} />;
-      // ⭐️ [ADD] 신규 사용자 추가 모달 렌더링 케이스
       case "AddUser":
         return <CreateUserModal onClose={handleCloseDetail} />;
       default:
