@@ -2,24 +2,43 @@ package com.example.myapplication.ui.screens.guide
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.painterResource
 import com.example.myapplication.R
-import com.example.myapplication.ui.theme.*
+import com.example.myapplication.ui.theme.AccentGreen
+import com.example.myapplication.ui.theme.PrimaryBlue
+import com.example.myapplication.ui.theme.PrimaryPurple
 
 // 가이드 페이지 데이터 클래스
 data class GuidePage(
@@ -39,34 +58,88 @@ fun GuideScreen(
     val guidePages = remember {
         listOf(
             GuidePage(
-                title = "운동 목록",
-                description = "다양한 운동을 선택하여\n정확한 자세로 운동하세요",
-                imageRes = R.drawable.guide_1  // ⭐️ 실제 이미지 파일
+                // Guide-01: 앱 소개
+                title = "우리의 \"PerfectFit\"을 소개합니다",
+                description = "전문 트레이너와의 상담 없이, 여러분의 안전한 '홈트레이닝'을\nAI-Hub의 자료와 AI 기술을 통해 간단히 도와드립니다.",
+                imageRes = R.drawable.guide_01_icon
+            )
+            ,GuidePage(
+                // Guide-01-01: 주의사항
+                title = "운동에 앞서, 미리 준비해주세요.",
+                description = "PerfectFit을 실행하는 스마트폰을 거치할 '삼각대'를\n준비해주시고, 충분한 공간을 마련해주세요.",
+                imageRes = R.drawable.guide_01_01_caution
             ),
             GuidePage(
-                title = "AI 자세 교정",
-                description = "실시간 AI가 운동 자세를\n분석하고 피드백을 제공합니다",
-                imageRes = R.drawable.guide_2
+                // Guide-02 : 홈화면
+                title = "\"홈 화면\"은 이렇게 구성되어 있습니다.",
+                description = "[홈 화면]에서 여러분들이 운동을 얼마나 열심히 하고 있는지\n언제든 쉽고 간단하게 확인하실 수 있도록 준비했습니다.",
+                imageRes = R.drawable.guide_02_home
             ),
             GuidePage(
-                title = "운동 기록",
-                description = "운동 횟수, 시간, 정확도를\n자동으로 기록합니다",
-                imageRes = R.drawable.guide_3
+                // Guide-03 : 운동선택
+                title = "어떤 운동을 할 지 골라보세요.",
+                description = "[운동] 탭을 눌러 운동 선택 화면으로 오시면\n'서서', '엎드려서', '누워서' 하는 운동을 고르실 수 있습니다.",
+                imageRes = R.drawable.guide_03_exercises
             ),
             GuidePage(
-                title = "마일리지 적립",
-                description = "운동할 때마다 마일리지를 적립하고\n새로운 운동을 해금하세요",
-                imageRes = R.drawable.guide_4
+                // Guide-04 : 운동모드 구성
+                title = "다양한 \"운동 모드\"가 준비되어 있습니다.",
+                description = "각 운동마다 '교정모드', '기록모드', '경쟁모드' 중\n하나를 골라서 원하는 방식으로 운동하실 수 있습니다.",
+                imageRes = R.drawable.guide_04_mode_select
             ),
             GuidePage(
-                title = "챌린지 도전",
-                description = "일일 챌린지를 완료하고\n더 많은 마일리지를 획득하세요",
-                imageRes = R.drawable.guide_5
+                // Guide-05 : 운동 시작(교정)
+                title = "운동을 처음 해본다면 \"교정\"을 추천",
+                description = "운동을 1회 할 때마다 AI가 자세를 분석하여\n교정을 위한 피드백을 음성(TTS)으로 지원 해드립니다.",
+                imageRes = R.drawable.guide_05_exercise_mode_correct
             ),
             GuidePage(
-                title = "운동 통계",
-                description = "운동 기록을 분석하여\n나의 성장을 확인하세요",
-                imageRes = R.drawable.guide_6
+                // Guide-06 : 운동 시작(기록)
+                title = "실전으로 \"기록\"을 남겨보고 싶다면",
+                description = "운동을 정말로 얼마나 많이, 얼마나 정확히 했는지 기록합니다,\n영상으로 남겨보고 싶으시다면 \"영상저장\" 시 체크 해주세요.",
+                imageRes = R.drawable.guide_06_exercise_mode_record
+            ),
+            GuidePage(
+                // Guide-07 : 운동 시작(경쟁)
+                title = "과거의 자신과 \"경쟁\"을 해보고 싶나요?",
+                description = "기록모드에서 저장된 영상을 다시 불러와\n자신의 운동과 비교하며 운동을 해보실 수도 있습니다.",
+                imageRes = R.drawable.guide_07_exercise_mode_competition
+            ),
+            GuidePage(
+                // Guide-08 : 운동 끝
+                title = "운동이 끝나셨다면",
+                description = "'뒤로가기'를 누르면, 자동으로 운동이 종료됩니다.\n종료 시, 자신의 운동량을 간단히 확인하실 수 있습니다.",
+                imageRes = R.drawable.guide_08_exercise_end
+            ),
+            GuidePage(
+                // Guide-09 : 운동 기록
+                title = "얼마나 운동했는지 확인하실 수 있습니다.",
+                description = "지금까지의 자신이 했던 운동들의 운동 시간, 정확도, 횟수를\n[통계화면]에서 기록목록과 함께 그래프로 확인할 수 있습니다.",
+                imageRes = R.drawable.guide_09_statistics
+            ),
+            GuidePage(
+                // Guide-10 : 오늘의 목표
+                title = "\"오늘의 목표\"로 꾸준한 운동을 도와드립니다.",
+                description = "매일 매일 가능한 \"오늘의 목표\"는 [홈 화면]에서\n얼마나 달성했는지 확인하실 수 있습니다.",
+                imageRes = R.drawable.guide_10_home_challenge
+            ),
+            GuidePage(
+                // Guide-11 : 마일리지
+                title = "받은 \"마일리지\"로 운동을 구매하세요",
+                description = "\"오늘의 목표\"를 달성할 때마다 \"마일리지\"를 받게 되며\n마일리지로 [상점]에서 새로운 운동을 구매하실 수 있습니다.",
+                imageRes = R.drawable.guide_11_mileage
+            ),
+            GuidePage(
+                // Guide-12 : 회원정보
+                title = "\"회원정보\" 확인 및 수정",
+                description = "회원님의 정보를 다시 확인하거나 수정하고 싶다면\n[회원 정보] 탭에서 진행하실 수 있습니다.",
+                imageRes = R.drawable.guide_12_user_info
+            ),
+            GuidePage(
+                // Guide-13 : 문의사항
+                title = "궁금하거나 전달할 사항이 있으시다면",
+                description = "불편한 점이나 궁금한 점이 있다면\n언제든 [회원 정보] 탭에서 \"문의하기\" 메뉴를 이용해주세요.",
+                imageRes = R.drawable.guide_13_suggestion
             )
         )
     }
