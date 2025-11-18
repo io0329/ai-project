@@ -31,13 +31,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.view.WindowManager
-import androidx.compose.foundation.lazy.LazyColumn // ❌ Unresolved reference: LazyColumn
-import androidx.compose.foundation.lazy.items    // ❌ Unresolved reference: items
-import androidx.compose.foundation.shape.RoundedCornerShape // ❌ Unresolved reference: RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.CircularProgressIndicator // 로딩 인디케이터
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 
 // ⭐️ 1. 비디오 파일과 서버 기록을 결합할 모델 정의
@@ -126,6 +126,7 @@ fun ExerciseCameraScreen(
     var loadableVideos by remember { mutableStateOf<List<File>>(emptyList()) }
     var loadableVideoRecords by remember { mutableStateOf<List<LocalVideoRecord>?>(null) } // 로드된 영상 목록 상태
     val list = loadableVideoRecords
+
     // (팝업 로직... 수정 없음)
     LaunchedEffect(exerciseMode) {
         if (exerciseMode is ExerciseMode.Record || exerciseMode is ExerciseMode.Competition) {
@@ -135,6 +136,30 @@ fun ExerciseCameraScreen(
             askLoadDialog = true
         } else { pickedVideoUri = null }
     }
+
+    // =========================================================================
+    // ⭐️ (새로 추가/수정된 부분) 1. 영상 저장 요청 다이얼로그 (Ask Record Dialog)
+    if (askRecordDialog) {
+        AlertDialog(
+            // ⭐️ onDismissRequest 수정: 다이얼로그 바깥 터치 시 닫히고 shouldRecord=false 처리
+            onDismissRequest = { shouldRecord = false; askRecordDialog = false },
+            title = { Text("영상 저장할까요?") },
+            text = { Text("현재 세션을 영상으로 저장할지 선택하세요.") },
+            confirmButton = {
+                TextButton(onClick = { shouldRecord = true; askRecordDialog = false }) {
+                    Text("예, 저장")
+                }
+            },
+            dismissButton  = {
+                TextButton(onClick = { shouldRecord = false; askRecordDialog = false }) {
+                    Text("아니오")
+                }
+            }
+        )
+    }
+    // =========================================================================
+
+    // 2. 영상 불러오기 다이얼로그 (Ask Load Dialog, 기존 파일의 로직 유지)
     if (askLoadDialog) {
         val authToken = RetrofitClient.accessToken // RetrofitClient.accessToken을 사용한다고 가정
 
@@ -217,6 +242,8 @@ fun ExerciseCameraScreen(
             }
         )
     }
+
+    // 3. 메인 카메라 화면 (두 다이얼로그 상태가 모두 false일 때만 표시)
     if (!askRecordDialog && !askLoadDialog) {
         LaunchedEffect(askRecordDialog, askLoadDialog) {
             if (!askRecordDialog && !askLoadDialog && startTime == null) {
