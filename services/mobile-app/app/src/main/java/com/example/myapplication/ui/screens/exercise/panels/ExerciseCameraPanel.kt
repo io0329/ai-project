@@ -1,12 +1,17 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
+import android.content.Context
 import android.util.Log
+import android.view.Surface
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.LinearLayout
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.Quality
@@ -56,23 +61,20 @@ fun CameraSurface(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // ⭐️ 1. GraphicOverlay 객체 생성 (화면에 그릴 투명판)
     val graphicOverlay = remember { GraphicOverlay(context, null) }
-
     val previewView = remember { PreviewView(context) }
+
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
 
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var recording by remember { mutableStateOf<Recording?>(null) }
 
-    // --- 분석기 준비 ---
     val repCounter = remember(exerciseName) { RepCounterFactory.create(exerciseName) }
     val poseClassifier = remember(context, exerciseName) { PoseClassifier(context, exerciseName) }
     val onResultRef by rememberUpdatedState(onResult)
     val onRecordingStartedRef by rememberUpdatedState(onRecordingStarted)
 
-    // ⭐️ 2. CameraAnalyzer에 graphicOverlay 전달
     val cameraAnalyzer = remember(context, repCounter, poseClassifier, graphicOverlay) {
         CameraAnalyzer(context, repCounter, poseClassifier, graphicOverlay) { _, count, result ->
             val feedback = PoseFeedback(count, result.feedbackMessages, result.accuracy)
@@ -80,14 +82,23 @@ fun CameraSurface(
         }
     }
 
-    // --- ImageAnalysis 준비 ---
-    val imageAnalysis = remember(cameraAnalyzer) {
+    // ⭐️ 1. 비율 강제 설정 (16:9)
+    // 녹화 모드와 분석 모드의 비율을 일치시켜 좌표 오차를 방지합니다.
+    val resolutionSelector = remember {
+        ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .build()
+    }
+
+    // ImageAnalysis 설정
+    val imageAnalysis = remember(cameraAnalyzer, resolutionSelector) {
         ImageAnalysis.Builder()
+            .setResolutionSelector(resolutionSelector)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build().apply { setAnalyzer(analysisExecutor, cameraAnalyzer) }
     }
 
-    // --- VideoCapture 구성 ---
+    // VideoCapture 설정 (필요 시 다시 활성화될 수 있도록 코드 유지)
     val recorder = remember(shouldRecord) {
         if (shouldRecord)
             Recorder.Builder()
@@ -100,15 +111,29 @@ fun CameraSurface(
         if (shouldRecord && recorder != null) VideoCapture.withOutput(recorder) else null
     }
 
-    // --- handle 구현 ---
     val handle = remember {
         object : CameraHandle {
             override fun start() {
                 val provider = cameraProvider ?: cameraProviderFuture.get().also { cameraProvider = it }
 
-                val preview = Preview.Builder().build().apply {
-                    setSurfaceProvider(previewView.surfaceProvider)
-                }
+                // ⭐️ 2. [수정됨] 회전 로직 분리
+                // Preview는 사용자가 보는 화면이므로 앱의 방향(가로, 90도)을 따라야 합니다.
+                // 하지만 ImageAnalysis는 ML Kit가 이미지의 회전 정도(RotationDegrees)를 계산할 수 있도록
+                // 디바이스의 자연 방향(세로, 0도)을 기준으로 설정해야 합니다.
+
+                val previewRotation = Surface.ROTATION_90
+                val analysisRotation = Surface.ROTATION_0
+
+                // 분석기에는 0(세로) 기준 주입 -> ML Kit가 "아, 지금 90도 돌아가 있구나"라고 인식하게 유도
+                imageAnalysis.targetRotation = analysisRotation
+
+                val preview = Preview.Builder()
+                    .setResolutionSelector(resolutionSelector)
+                    .setTargetRotation(previewRotation) // ⭐️ Preview는 화면 방향(90) 유지
+                    .build().apply {
+                        setSurfaceProvider(previewView.surfaceProvider)
+                    }
+
                 val selector = CameraSelector.DEFAULT_FRONT_CAMERA
 
                 val useCases = mutableListOf<UseCase>(preview, imageAnalysis)
@@ -132,6 +157,7 @@ fun CameraSurface(
                         }
                 }
             }
+
             override fun stopRecording() {
                 recording?.stop(); recording = null
             }
@@ -142,12 +168,11 @@ fun CameraSurface(
             }
         }
     }
+
     LaunchedEffect(Unit) { onProvideHandle(handle); handle.start() }
     DisposableEffect(Unit) { onDispose { handle.release() } }
 
-    // ⭐️ 3. UI 구성: Box를 사용하여 카메라 위에 오버레이를 겹침
     Box(modifier = Modifier.fillMaxSize()) {
-        // (1) 카메라 미리보기 화면
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = {
@@ -156,12 +181,11 @@ fun CameraSurface(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    scaleType = PreviewView.ScaleType.FIT_CENTER // 비율 유지
+                    // ⭐️ 3. 화면 꽉 채우기
+                    scaleType = PreviewView.ScaleType.FILL_CENTER
                 }
             }
         )
-
-        // (2) 스켈레톤을 그릴 투명 오버레이 (카메라 위에 겹쳐짐)
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { graphicOverlay }

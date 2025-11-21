@@ -275,16 +275,19 @@ fun ExerciseCameraScreen(
                         onRecordingStarted = { file -> savedVideoFile = file }
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
-                // (우측 패널... 수정 없음)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(vertical = 16.dp, horizontal = 8.dp)
-                        .background(Color(0xFF111111), shape = MaterialTheme.shapes.medium)
+                        // ⭐️ [수정] padding과 shape를 제거하여 화면을 꽉 채우게 변경
+                        // .padding(vertical = 16.dp, horizontal = 8.dp) <- 삭제
+                        // .background(Color(0xFF111111), shape = MaterialTheme.shapes.medium) <- 삭제 후 아래로 변경
+                        .background(Color(0xFF111111)) // 둥근 모서리 없이 배경색만 적용
                 ) {
-                    panelFor(exerciseMode, pickedVideoUri).run(exerciseName, instantFeedback)
+                    // 패널 내용물에 약간의 내부 여백만 줌 (글자가 벽에 붙지 않게)
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        panelFor(exerciseMode, pickedVideoUri).run(exerciseName, instantFeedback)
+                    }
                 }
             }
 
