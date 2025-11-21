@@ -82,15 +82,13 @@ fun CameraSurface(
         }
     }
 
-    // ⭐️ 1. 비율 강제 설정 (16:9)
-    // 녹화 모드와 분석 모드의 비율을 일치시켜 좌표 오차를 방지합니다.
+    // 비율 설정 (16:9)
     val resolutionSelector = remember {
         ResolutionSelector.Builder()
             .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
             .build()
     }
 
-    // ImageAnalysis 설정
     val imageAnalysis = remember(cameraAnalyzer, resolutionSelector) {
         ImageAnalysis.Builder()
             .setResolutionSelector(resolutionSelector)
@@ -98,7 +96,6 @@ fun CameraSurface(
             .build().apply { setAnalyzer(analysisExecutor, cameraAnalyzer) }
     }
 
-    // VideoCapture 설정 (필요 시 다시 활성화될 수 있도록 코드 유지)
     val recorder = remember(shouldRecord) {
         if (shouldRecord)
             Recorder.Builder()
@@ -116,20 +113,15 @@ fun CameraSurface(
             override fun start() {
                 val provider = cameraProvider ?: cameraProviderFuture.get().also { cameraProvider = it }
 
-                // ⭐️ 2. [수정됨] 회전 로직 분리
-                // Preview는 사용자가 보는 화면이므로 앱의 방향(가로, 90도)을 따라야 합니다.
-                // 하지만 ImageAnalysis는 ML Kit가 이미지의 회전 정도(RotationDegrees)를 계산할 수 있도록
-                // 디바이스의 자연 방향(세로, 0도)을 기준으로 설정해야 합니다.
-
+                // 회전 로직 (기존과 동일하게 유지 - 스켈레톤 기울어짐 방지)
                 val previewRotation = Surface.ROTATION_90
                 val analysisRotation = Surface.ROTATION_0
 
-                // 분석기에는 0(세로) 기준 주입 -> ML Kit가 "아, 지금 90도 돌아가 있구나"라고 인식하게 유도
                 imageAnalysis.targetRotation = analysisRotation
 
                 val preview = Preview.Builder()
                     .setResolutionSelector(resolutionSelector)
-                    .setTargetRotation(previewRotation) // ⭐️ Preview는 화면 방향(90) 유지
+                    .setTargetRotation(previewRotation)
                     .build().apply {
                         setSurfaceProvider(previewView.surfaceProvider)
                     }
@@ -181,8 +173,9 @@ fun CameraSurface(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    // ⭐️ 3. 화면 꽉 채우기
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
+                    // ⭐️ [수정됨] FIT_CENTER 사용
+                    // 화면을 꽉 채우려다 잘리는 것을 방지하고, 전체 영상을 보여줍니다.
+                    scaleType = PreviewView.ScaleType.FIT_CENTER
                 }
             }
         )
