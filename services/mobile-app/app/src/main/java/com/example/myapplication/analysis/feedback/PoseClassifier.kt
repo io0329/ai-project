@@ -18,10 +18,10 @@ class PoseClassifier(
 ) {
     private var interpreter: Interpreter
 
-    // ⬇️ [설정 확인] x, y, z 3개 좌표 사용
+    // ⭐️ [수정 1] 특징 개수를 2개(X, Y)로 변경
     private val MODEL_INPUT_FRAMES = 20
     private val LANDMARKS_COUNT = 33
-    private val FEATURES_PER_LANDMARK = 3
+    private val FEATURES_PER_LANDMARK = 2
     private val MODEL_INPUT_FLOAT_SIZE = MODEL_INPUT_FRAMES * LANDMARKS_COUNT * FEATURES_PER_LANDMARK
 
     // 모델의 실제 출력 개수 (운동별 조건 수)
@@ -38,24 +38,8 @@ class PoseClassifier(
     }
 
     private fun loadModelFile(exerciseName: String): MappedByteBuffer {
-        val modelFileName = when (exerciseName) {
-            "Y - Exercise" -> "Y - Exercise.tflite"
-            "스탠딩 니업" -> "스탠딩 니업.tflite"
-            "굿모닝" -> "굿모닝.tflite"
-            "바이시클 크런치" -> "바이시클 크런치.tflite"
-            "크로스 런지" -> "크로스 런지.tflite"
-            "힙쓰러스트" -> "힙쓰러스트.tflite"
-            "라잉 레그 레이즈" -> "라잉 레그 레이즈.tflite"
-            "크런치" -> "크런치.tflite"
-            "니푸쉬업" -> "니푸쉬업.tflite"
-            "사이드 런지" -> "사이드 런지.tflite"
-            "스탠딩 사이드 크런치" -> "스탠딩 사이드 크런치.tflite"
-            "스텝 백워드 다이나믹 런지" -> "스텝 백워드 다이나믹 런지.tflite"
-            "스텝 포워드 다이나믹 런지" -> "스텝 포워드 다이나믹 런지.tflite"
-            "시저크로스" -> "시저크로스.tflite"
-            "푸시업" -> "푸시업.tflite"
-            else -> throw IllegalArgumentException("No model found for exercise: $exerciseName")
-        }
+        // 파일명 매핑 (기존 유지)
+        val modelFileName = "$exerciseName.tflite"
 
         val assetFileDescriptor = context.assets.openFd(modelFileName)
         val fileInputStream = FileInputStream(assetFileDescriptor.fileDescriptor)
@@ -68,10 +52,10 @@ class PoseClassifier(
     fun classify(frames: List<Pose>): ClassificationResult {
         if (frames.isEmpty()) return ClassificationResult(emptyList(), 0f)
 
-        // 1. 프레임 보간 (20개)
+        // 1. 프레임 보간 (20개로 맞춤)
         val interpolatedFrames = interpolateFrames(frames, MODEL_INPUT_FRAMES)
 
-        // 2. 입력 버퍼 변환 (여기서 정규화가 수행됨)
+        // 2. 입력 버퍼 변환 (여기서 2D 정규화 + 좌우반전 수행)
         val inputBuffer = convertFramesToInputBuffer(interpolatedFrames)
 
         // 3. 출력 버퍼 준비
@@ -100,72 +84,64 @@ class PoseClassifier(
     }
 
     /**
-     * 🔥 [새로 추가된 함수] 정규화 로직 (Python 코드와 동일)
-     * 1. 엉덩이 중심을 (0,0,0)으로 이동
-     * 2. 어깨 너비로 나누어 크기 통일
-     */
-    /**
-     * ⬇️ [수정 완료] position -> position3D로 변경, Float/Double 형변환 추가
+     * 🔥 [핵심 함수] 2D 정규화 + 좌우 반전 적용
      */
     private fun normalizePose(pose: Pose): List<FloatArray> {
         val landmarks = pose.allPoseLandmarks
 
-        val leftHip = landmarks.getOrNull(23)
-        val rightHip = landmarks.getOrNull(24)
         val leftShoulder = landmarks.getOrNull(11)
         val rightShoulder = landmarks.getOrNull(12)
+        val leftHip = landmarks.getOrNull(23)
+        val rightHip = landmarks.getOrNull(24)
 
+        // 필수 랜드마크가 없으면 0으로 채움
         if (leftHip == null || rightHip == null || leftShoulder == null || rightShoulder == null) {
-            return List(LANDMARKS_COUNT) { floatArrayOf(0f, 0f, 0f) }
+            return List(LANDMARKS_COUNT) { floatArrayOf(0f, 0f) }
         }
 
-        // 1. 힙 중심점 계산 (position3D 사용)
-        val hipCenterX = (leftHip.position3D.x + rightHip.position3D.x) / 2
-        val hipCenterY = (leftHip.position3D.y + rightHip.position3D.y) / 2
-        val hipCenterZ = (leftHip.position3D.z + rightHip.position3D.z) / 2
+        // ⭐️ [수정 2] position3D -> position (2D 픽셀 좌표 사용)
+        // 1. 힙 중심점 계산
+        val hipCenterX = (leftHip.position.x + rightHip.position.x) / 2
+        val hipCenterY = (leftHip.position.y + rightHip.position.y) / 2
 
-        // 2. 어깨 너비 계산 (Double 형변환 후 계산)
-        // position 대신 position3D를 사용하고, 계산 시 .toDouble()을 붙여줍니다.
-        var shoulderDist = sqrt(
-            (leftShoulder.position3D.x - rightShoulder.position3D.x).toDouble().pow(2) +
-                    (leftShoulder.position3D.y - rightShoulder.position3D.y).toDouble().pow(2) +
-                    (leftShoulder.position3D.z - rightShoulder.position3D.z).toDouble().pow(2)
-        ).toFloat() // 마지막에 다시 Float로 변환
+        // 2. 어깨 너비 계산 (2D 유클리드 거리)
+        val distSq = (leftShoulder.position.x - rightShoulder.position.x).toDouble().pow(2) +
+                (leftShoulder.position.y - rightShoulder.position.y).toDouble().pow(2)
+        var shoulderDist = sqrt(distSq).toFloat()
 
-        if (shoulderDist < 0.0001f) shoulderDist = 1.0f
+        if (shoulderDist < 1.0f) shoulderDist = 1.0f
 
         // 3. 정규화 수행
         val normalizedList = ArrayList<FloatArray>()
         for (i in 0 until LANDMARKS_COUNT) {
             val lm = landmarks.getOrNull(i)
             if (lm != null) {
-                // 여기도 position3D 사용
-                val normX = (lm.position3D.x - hipCenterX) / shoulderDist
-                val normY = (lm.position3D.y - hipCenterY) / shoulderDist
-                val normZ = (lm.position3D.z - hipCenterZ) / shoulderDist
-                normalizedList.add(floatArrayOf(normX, normY, normZ))
+                // ⭐️ [수정 3] 좌우 반전(-1 곱하기) 및 Z축 제거
+                // 전면 카메라(거울 모드)를 보정하기 위해 X좌표 부호를 반대로 뒤집습니다.
+                val normX = -1 * (lm.position.x - hipCenterX) / shoulderDist
+                val normY = (lm.position.y - hipCenterY) / shoulderDist
+
+                // Z값 없이 X, Y만 추가
+                normalizedList.add(floatArrayOf(normX, normY))
             } else {
-                normalizedList.add(floatArrayOf(0f, 0f, 0f))
+                normalizedList.add(floatArrayOf(0f, 0f))
             }
         }
         return normalizedList
     }
 
-    /**
-     * 🔥 [수정됨] 정규화된 데이터를 ByteBuffer에 담음
-     */
     private fun convertFramesToInputBuffer(frames: List<Pose>): ByteBuffer {
+        // Float(4byte) * 전체 크기만큼 메모리 할당
         val byteBuffer = ByteBuffer.allocateDirect(MODEL_INPUT_FLOAT_SIZE * 4)
         byteBuffer.order(ByteOrder.nativeOrder())
 
         for (pose in frames) {
-            // 날것의 pose를 정규화된 좌표 리스트로 변환
             val normalizedLandmarks = normalizePose(pose)
 
             for (point in normalizedLandmarks) {
                 byteBuffer.putFloat(point[0]) // Normalized X
                 byteBuffer.putFloat(point[1]) // Normalized Y
-                byteBuffer.putFloat(point[2]) // Normalized Z
+                // Z값은 넣지 않음 (FEATURES_PER_LANDMARK = 2 이므로 딱 맞음)
             }
         }
 
@@ -174,14 +150,15 @@ class PoseClassifier(
     }
 
     private fun parseOutput(output: FloatArray): ClassificationResult {
+        // 로그 출력 (점수 확인용)
         val scoreString = output.joinToString(prefix = "[", postfix = "]") { String.format("%.2f", it) }
         Log.d("PoseClassifierScores", "$exerciseName Scores: $scoreString")
+
         val feedback = mutableListOf<String>()
         var correctConditions = 0
         val totalConditions = output.size
 
-        val THRESHOLD = 0.5f
-
+        // 운동별 조건 검사 (기존 로직 유지)
         when (exerciseName) {
             "Y - Exercise" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("양 팔 높이를 맞춰주세요.")
@@ -189,10 +166,10 @@ class PoseClassifier(
                 if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("엄지손가락을 하늘 방향으로 해주세요.")
             }
             "스탠딩 니업" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
+                if (output.getOrNull(0) ?: 0f >= 0.8f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
                 if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("허리가 꺾이지 않게 척추를 중립하세요.")
-                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎을 충분히 더 높이 올려주세요.")
-                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("내리는 다리의 긴장을 유지하세요.")
+                if (output.getOrNull(2) ?: 0f >= 0.0f) correctConditions++ else feedback.add("무릎을 올려주세요.")
+                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("다리의 긴장을 유지하세요.")
             }
             "굿모닝" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎 구부린채 고정.")

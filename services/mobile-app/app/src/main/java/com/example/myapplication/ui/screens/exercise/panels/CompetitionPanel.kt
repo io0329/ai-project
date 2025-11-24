@@ -1,24 +1,17 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -26,33 +19,105 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.example.myapplication.ui.screens.exercise.PoseFeedback
+import kotlinx.coroutines.delay
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun CompetitionPanel(
     exerciseName: String,
     feedback: PoseFeedback,
-    loadUri: Uri?
+    loadUri: Uri?,
+    rivalTimestamps: List<Long> = emptyList(),
+    rivalTotalCount: Int = 0
 ) {
     val context = LocalContext.current
+
+    // 기록 유무 확인
+    val hasRecord = remember(rivalTimestamps, rivalTotalCount) {
+        rivalTimestamps.isNotEmpty() || rivalTotalCount > 0
+    }
+
+    val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
+    var prevCount by remember { mutableIntStateOf(feedback.repCount) }
+
+    LaunchedEffect(feedback.repCount) {
+        if (feedback.repCount > prevCount) {
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+            prevCount = feedback.repCount
+        }
+        if (feedback.repCount == 0) prevCount = 0
+    }
 
     val exoPlayer = remember(loadUri) {
         loadUri?.let {
             ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(it))
                 prepare()
-                playWhenReady = false
+                playWhenReady = true
+                repeatMode = Player.REPEAT_MODE_OFF
             }
         }
     }
-    DisposableEffect(Unit) {
-        onDispose { exoPlayer?.release() }
+
+    var rivalCurrentCount by remember { mutableIntStateOf(0) }
+    var diffCount by remember { mutableIntStateOf(0) }
+
+    // ⭐️ [추가 1] 라이벌 영상 종료 여부 상태
+    var isRivalEnded by remember { mutableStateOf(false) }
+
+    // 기록이 있을 때 비교 로직 + 영상 종료 체크
+    if (hasRecord) {
+        LaunchedEffect(exoPlayer) {
+            while (true) {
+                exoPlayer?.let { player ->
+                    // ⭐️ [추가 2] 영상이 끝났는지 확인
+                    if (player.playbackState == Player.STATE_ENDED) {
+                        isRivalEnded = true
+                    } else {
+                        isRivalEnded = false
+                    }
+
+                    if (player.isPlaying) {
+                        val currentPos = player.currentPosition
+                        if (rivalTimestamps.isNotEmpty()) {
+                            rivalCurrentCount = rivalTimestamps.count { it <= currentPos }
+                        } else if (player.duration > 0 && rivalTotalCount > 0) {
+                            val progress = currentPos.toFloat() / player.duration.toFloat()
+                            rivalCurrentCount = (progress * rivalTotalCount).toInt()
+                        }
+                        diffCount = feedback.repCount - rivalCurrentCount
+                    }
+                }
+                delay(100)
+            }
+        }
+    } else {
+        // 기록이 없어도 영상 종료는 체크해야 함 (단순 재생 모드)
+        LaunchedEffect(exoPlayer) {
+            while (true) {
+                exoPlayer?.let { player ->
+                    if (player.playbackState == Player.STATE_ENDED) {
+                        isRivalEnded = true
+                    } else {
+                        isRivalEnded = false
+                    }
+                }
+                delay(500)
+            }
+        }
     }
 
-    // 🔹 UI
+    DisposableEffect(Unit) {
+        onDispose {
+            exoPlayer?.release()
+            toneGenerator.release()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -60,66 +125,186 @@ fun CompetitionPanel(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        // ⭐️ 1. Count와 정확도를 Row로 감싸서 양쪽 끝으로 배치
+        // [UI 분기] 기록이 없으면 안내 메시지, 있으면 배틀 UI 표시
+        if (!hasRecord) {
+            // --- 기록 없음 안내 ---
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.DarkGray.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "저장된 기록이 없습니다.",
+                        color = Color.LightGray,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "단순 영상 재생 모드로 작동합니다.",
+                        color = Color.Gray,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        } else {
+            // --- [기존] 배틀 상태 메시지 ---
+            val statusColor = if (diffCount >= 0) Color(0xFF4CAF50) else Color(0xFFF44336)
+            val statusText = when {
+                diffCount >= 2 -> "압도적입니다! 🔥 (+${diffCount})"
+                diffCount >= 0 -> "잘하고 있어요! 👍 (+${diffCount})"
+                diffCount > -2 -> "조금만 더 힘내요! ⚡️ (${diffCount})"
+                else -> "뒤쳐지고 있어요! 쫒아가세요! 🏃 (${diffCount})"
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(statusColor.copy(alpha = 0.2f))
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = statusText,
+                    color = statusColor,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // --- [기존] 게이지 바 ---
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Rival", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+
+                val maxBase = maxOf(if (rivalTotalCount > 0) rivalTotalCount else rivalTimestamps.size, feedback.repCount, 1).toFloat()
+
+                Column(modifier = Modifier.weight(1f)) {
+                    LinearProgressIndicator(
+                        progress = { (rivalCurrentCount / maxBase).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = Color.Gray,
+                        trackColor = Color.DarkGray,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { (feedback.repCount / maxBase).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = if (diffCount >= 0) Color(0xFF4CAF50) else Color(0xFFF44336),
+                        trackColor = Color.DarkGray,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("Me", color = if (diffCount >= 0) Color(0xFF4CAF50) else Color(0xFFF44336), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // --- 카운트 & 정확도 ---
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween, // ⭐️ 양쪽 끝 정렬
-            verticalAlignment = Alignment.CenterVertically // (수직 중앙 정렬)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // ⭐️ 2. 카운트 (왼쪽)
+            val countText = if (hasRecord) {
+                val target = if (rivalTotalCount > 0) rivalTotalCount else rivalTimestamps.size
+                "COUNT: ${feedback.repCount} / $target"
+            } else {
+                "COUNT: ${feedback.repCount}"
+            }
+
             Text(
-                text = "COUNT: ${feedback.repCount}",
+                text = countText,
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             )
 
-            // ⭐️ 3. 정확도 (오른쪽)
             val accuracyPercent = (feedback.accuracy * 100).toInt().coerceIn(0, 100)
             Text(
                 text = "정확도: $accuracyPercent%",
-                color = when {
-                    accuracyPercent >= 80 -> Color(0xFF4CAF50) // Green
-                    accuracyPercent >= 50 -> Color(0xFFFFC107) // Amber
-                    else -> Color(0xFFF44336)                 // Red
-                },
+                color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
-                // (modifier = Modifier.padding(top = 8.dp) 삭제)
             )
         }
 
-        Spacer(Modifier.height(8.dp)) // ⭐️ 텍스트와 비디오 사이 간격
-
-        // --- 2️⃣ 영상 영역 ---
-        if (loadUri == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16 / 9f)
-                    .weight(1f) // 남은 공간 채우기
-                    .background(Color.DarkGray),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("불러온 영상이 없습니다.", color = Color.LightGray)
-            }
-        } else {
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16 / 9f)
-                    .weight(1f), // 남은 공간 채우기
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = true
-                    }
+        if (feedback.feedbackList.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            feedback.feedbackList.forEach { msg ->
+                if (msg.contains("전신")) {
+                    Text(
+                        text = msg,
+                        color = Color(0xFFFF5252),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(4.dp)
+                    )
                 }
-            )
+            }
         }
 
         Spacer(Modifier.height(8.dp))
 
+        // --- 영상 영역 (수정됨) ---
+        // ⭐️ [추가 3] Box로 감싸서 오버레이 UI(종료 메시지)를 띄울 수 있게 변경
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (loadUri == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(Color.DarkGray),
+                    contentAlignment = Alignment.Center
+                ) { Text("영상 없음", color = Color.Gray) }
+            } else {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = true
+                        }
+                    }
+                )
 
+                // ⭐️ [추가 4] 라이벌 운동 종료 시 반투명 오버레이 표시
+                if (isRivalEnded) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.7f)), // 약간 더 어둡게
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "라이벌 운동 종료",
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "남은 시간 동안 기록을 갱신하세요! 🔥",
+                                color = Color.LightGray,
+                                fontSize = 16.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

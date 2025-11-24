@@ -14,7 +14,7 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.PoseDetectorOptionsBase
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
-
+import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
 typealias PoseAnalyzedCallback = (pose: Pose, repCount: Int, classificationResult: ClassificationResult) -> Unit
 
 class CameraAnalyzer(
@@ -24,9 +24,11 @@ class CameraAnalyzer(
     private val graphicOverlay: GraphicOverlay,
     private val onPoseAnalyzed: PoseAnalyzedCallback
 ) : ImageAnalysis.Analyzer {
-
-    private val options: PoseDetectorOptionsBase = PoseDetectorOptions.Builder()
-        .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
+    private var bodyDetectedStartTime: Long = 0L
+    private val PREPARATION_TIME_MS = 3000L // 3초 대기
+    private val options: PoseDetectorOptionsBase = AccuratePoseDetectorOptions.Builder()
+        .setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE)
+        .setPreferredHardwareConfigs(AccuratePoseDetectorOptions.CPU_GPU)
         .build()
 
     private var lastFeedbackResult: ClassificationResult = ClassificationResult(emptyList(), 0f)
@@ -40,14 +42,42 @@ class CameraAnalyzer(
         runClassification = false,
         isStreamMode = true,
         onPoseDetected = { pose ->
-            // 게이트키퍼 로직: 전신 확인
+            // 1. 전신 감지 확인
             if (isPoseValid(pose)) {
-                val frameBuffer = repCounter.analyze(pose)
-                if (frameBuffer != null) {
-                    lastFeedbackResult = poseClassifier.classify(frameBuffer)
+
+                // ⭐️ [추가/수정] 3초 카운트다운 로직
+                if (bodyDetectedStartTime == 0L) {
+                    bodyDetectedStartTime = System.currentTimeMillis() // 타이머 시작
                 }
-                onPoseAnalyzed(pose, repCounter.repCount, lastFeedbackResult)
+
+                val elapsedTime = System.currentTimeMillis() - bodyDetectedStartTime
+
+                if (elapsedTime < PREPARATION_TIME_MS) {
+                    val secondsLeft = 3 - (elapsedTime / 1000).toInt()
+
+                    // ⭐️ [수정] TTS가 1초 안에 말할 수 있도록 짧게 변경
+                    // 기존: "운동 시작 ${secondsLeft}초 전..." (너무 김)
+                    // 변경: "$secondsLeft" (짧고 명확함 -> "3", "2", "1")
+                    val msg = if (secondsLeft > 0) "$secondsLeft" else "시작!"
+
+                    val waitingFeedback = ClassificationResult(
+                        listOf(msg),
+                        0f
+                    )
+                    onPoseAnalyzed(pose, repCounter.repCount, waitingFeedback)
+                } else  {
+                    // 3초가 지남 -> 실제 분석 시작!
+                    val frameBuffer = repCounter.analyze(pose)
+                    if (frameBuffer != null) {
+                        lastFeedbackResult = poseClassifier.classify(frameBuffer)
+                    }
+                    onPoseAnalyzed(pose, repCounter.repCount, lastFeedbackResult)
+                }
+
             } else {
+                // 전신이 화면에서 사라짐 -> 타이머 초기화
+                bodyDetectedStartTime = 0L
+
                 val emptyOrWarning = ClassificationResult(listOf("전신이 화면에 나오게 서주세요"), 0f)
                 onPoseAnalyzed(pose, repCounter.repCount, emptyOrWarning)
             }

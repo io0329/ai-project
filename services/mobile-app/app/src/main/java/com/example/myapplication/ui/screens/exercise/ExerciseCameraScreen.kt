@@ -6,12 +6,15 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,44 +30,32 @@ import com.example.myapplication.data.RecordCreateRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import android.view.WindowManager
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ButtonDefaults
+import org.json.JSONArray
 
-// ⭐️ 1. 비디오 파일과 서버 기록을 결합할 모델 정의
-// (com.example.myapplication.data.ExerciseRecordItem 모델이 존재한다고 가정)
+// 데이터 모델
 data class LocalVideoRecord(
     val file: File,
-    val recordItem: com.example.myapplication.data.ExerciseRecordItem?
+    val recordItem: com.example.myapplication.data.ExerciseRecordItem?,
+    val timestamps: List<Long> = emptyList()
 )
 
-// ⭐️ 2. RecordScreen.kt의 mapToUiModel 로직을 활용한 기록 표시 정보 유틸리티
-// (RecordScreen.kt에서 private 함수이므로, 필요한 로직만 재정의합니다.)
 data class RecordDisplayInfo(
     val count: Int,
     val time: String,
     val accuracy: Int
 )
 
-// RecordScreen.kt의 mapToUiModel 내부 로직을 기반으로 작성
 fun mapToDisplayInfo(apiRecord: com.example.myapplication.data.ExerciseRecordItem): RecordDisplayInfo {
-    // RecordScreen.kt의 totalDurationSec, totalCount, avgAccuracy 사용 가정
     val totalDurationSec = apiRecord.totalDurationSec
     val timeDisplay = when {
         totalDurationSec >= 60 -> "${totalDurationSec / 60}분"
         totalDurationSec > 0 -> "${totalDurationSec}초"
         else -> "0초"
     }
-
     return RecordDisplayInfo(
         count = apiRecord.totalCount,
         time = timeDisplay,
@@ -72,18 +63,22 @@ fun mapToDisplayInfo(apiRecord: com.example.myapplication.data.ExerciseRecordIte
     )
 }
 
-
-// (PoseFeedback, panelFor 함수는 수정 없음)
 data class PoseFeedback(
     val repCount: Int = 0,
     val feedbackList: List<String> = emptyList(),
     val accuracy: Float = 0f
 )
-fun panelFor(mode: ExerciseMode, latestVideoUri: Uri?): ContentPanel =
+
+fun panelFor(
+    mode: ExerciseMode,
+    latestVideoUri: Uri?,
+    rivalTimestamps: List<Long>,
+    rivalTotalCount: Int
+): ContentPanel =
     when (mode) {
         ExerciseMode.Correct     -> CorrectContentPanel()
         ExerciseMode.Record      -> RecordContentPanel()
-        ExerciseMode.Competition -> CompetitionContentPanel(latestVideoUri)
+        ExerciseMode.Competition -> CompetitionContentPanel(latestVideoUri, rivalTimestamps, rivalTotalCount)
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +88,6 @@ fun ExerciseCameraScreen(
     exerciseMode: ExerciseMode,
     userExerciseId: Long,
     onNavigateBack: () -> Unit,
-    // ⭐️ 1. 파라미터 변경: (onShowResult) -> (onNavigateToResult)
     onNavigateToResult: (reps: Int, accuracy: Float, time: Long, path: String?) -> Unit
 ) {
     LockScreenOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
@@ -106,15 +100,12 @@ fun ExerciseCameraScreen(
     val accuracyList = remember { mutableStateListOf<Float>() }
     var lastRepCount by remember { mutableStateOf(0) }
     var finalRepCount by remember { mutableStateOf(0) }
-    var finalAvgAccuracy by remember { mutableStateOf(0f) } // 0.0 ~ 1.0
-
-    // ⭐️ 2. showResultDialog 상태 변수 삭제
-    // var showResultDialog by remember { mutableStateOf(false) }
+    var finalAvgAccuracy by remember { mutableStateOf(0f) }
 
     var startTime by remember { mutableStateOf<Long?>(null) }
-    var playTimeInSeconds by remember { mutableStateOf(0L) } // ⭐️ (주의) 이 변수는 performBackAndPost에서만 사용
-    var savedVideoFile by remember { mutableStateOf<File?>(null) }
+    val repTimestamps = remember { mutableStateListOf<Long>() }
 
+    var savedVideoFile by remember { mutableStateOf<File?>(null) }
     var cameraHandle by remember { mutableStateOf<CameraHandle?>(null) }
     var exiting by remember { mutableStateOf(false) }
 
@@ -122,12 +113,16 @@ fun ExerciseCameraScreen(
     var askRecordDialog by remember { mutableStateOf(false) }
 
     var pickedVideoUri by remember { mutableStateOf<Uri?>(null) }
-    var askLoadDialog by remember { mutableStateOf(false) }
-    var loadableVideos by remember { mutableStateOf<List<File>>(emptyList()) }
-    var loadableVideoRecords by remember { mutableStateOf<List<LocalVideoRecord>?>(null) } // 로드된 영상 목록 상태
-    val list = loadableVideoRecords
+    var pickedVideoTimestamps by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var pickedVideoTotalCount by remember { mutableIntStateOf(0) }
 
-    // (팝업 로직... 수정 없음)
+    var askLoadDialog by remember { mutableStateOf(false) }
+
+    // ⭐️ [수정] 리스트 상태 관리 (삭제 시 갱신 위함)
+    val loadableVideoRecords = remember { mutableStateListOf<LocalVideoRecord>() }
+    var isLoadingVideos by remember { mutableStateOf(false) } // 로딩 상태
+    var videoToDelete by remember { mutableStateOf<LocalVideoRecord?>(null) } // 삭제할 영상 임시 저장
+
     LaunchedEffect(exerciseMode) {
         if (exerciseMode is ExerciseMode.Record || exerciseMode is ExerciseMode.Competition) {
             askRecordDialog = true
@@ -137,98 +132,112 @@ fun ExerciseCameraScreen(
         } else { pickedVideoUri = null }
     }
 
-    // =========================================================================
-    // ⭐️ (새로 추가/수정된 부분) 1. 영상 저장 요청 다이얼로그 (Ask Record Dialog)
     if (askRecordDialog) {
         AlertDialog(
-            // ⭐️ onDismissRequest 수정: 다이얼로그 바깥 터치 시 닫히고 shouldRecord=false 처리
             onDismissRequest = { shouldRecord = false; askRecordDialog = false },
             title = { Text("영상 저장할까요?") },
             text = { Text("현재 세션을 영상으로 저장할지 선택하세요.") },
-            confirmButton = {
-                TextButton(onClick = { shouldRecord = true; askRecordDialog = false }) {
-                    Text("예, 저장")
-                }
-            },
-            dismissButton  = {
-                TextButton(onClick = { shouldRecord = false; askRecordDialog = false }) {
-                    Text("아니오")
-                }
-            }
+            confirmButton = { TextButton(onClick = { shouldRecord = true; askRecordDialog = false }) { Text("예, 저장") } },
+            dismissButton = { TextButton(onClick = { shouldRecord = false; askRecordDialog = false }) { Text("아니오") } }
         )
     }
-    // =========================================================================
 
-    // 2. 영상 불러오기 다이얼로그 (Ask Load Dialog, 기존 파일의 로직 유지)
+    // ⭐️ [추가] 삭제 확인 다이얼로그
+    if (videoToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { videoToDelete = null },
+            title = { Text("영상 삭제") },
+            text = { Text("정말 '${videoToDelete!!.file.name}' 영상을 삭제하시겠습니까?\n(복구할 수 없습니다)") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        videoToDelete?.let { record ->
+                            // 파일 및 JSON 삭제
+                            deleteVideoAndJson(record.file)
+                            // 리스트에서 제거
+                            loadableVideoRecords.remove(record)
+                        }
+                        videoToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)
+                ) { Text("삭제") }
+            },
+            dismissButton = { TextButton(onClick = { videoToDelete = null }) { Text("취소") } }
+        )
+    }
+
     if (askLoadDialog) {
-        val authToken = RetrofitClient.accessToken // RetrofitClient.accessToken을 사용한다고 가정
+        val authToken = RetrofitClient.accessToken
 
-        // 1. 데이터 로드 시작
         LaunchedEffect(Unit) {
-            // 로딩 시작 (null로 설정)
-            loadableVideoRecords = null
-            loadableVideoRecords = loadMatchedVideos(context, exerciseName, authToken)
+            if (loadableVideoRecords.isEmpty()) { // 중복 로드 방지
+                isLoadingVideos = true
+                val loaded = loadMatchedVideos(context, exerciseName, authToken)
+                loadableVideoRecords.clear()
+                loadableVideoRecords.addAll(loaded)
+                isLoadingVideos = false
+            }
         }
 
         AlertDialog(
-            onDismissRequest = { askLoadDialog = false; loadableVideoRecords = null },
+            onDismissRequest = { askLoadDialog = false; loadableVideoRecords.clear() },
             title = { Text("비교할 영상 선택") },
             text = {
-                val list = loadableVideoRecords
-
-                if (list == null) {
-                    // 로딩 중
+                if (isLoadingVideos) {
                     Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
-                } else if (list.isEmpty()) {
-                    Text("해당 운동의 저장된 영상이 없거나, 기록 로드에 실패했습니다.")
+                } else if (loadableVideoRecords.isEmpty()) {
+                    Text("해당 운동의 저장된 영상이 없습니다.")
                 } else {
-                    // 2. 영상 목록 표시
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), // 다이얼로그 크기 조절을 위해 높이 제한
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(list) { videoRecord ->
+                        items(loadableVideoRecords) { videoRecord ->
                             val recordInfo = videoRecord.recordItem?.let { mapToDisplayInfo(it) }
 
-                            // 영상 하나를 선택하는 버튼 UI
-                            Button(
-                                onClick = {
-                                    pickedVideoUri = Uri.fromFile(videoRecord.file)
-                                    askLoadDialog = false
-                                    loadableVideoRecords = null // 리스트 초기화
-                                },
+                            // ⭐️ [수정] Row로 감싸서 버튼 + 삭제 아이콘 배치
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)),
-                                contentPadding = PaddingValues(12.dp),
-                                shape = RoundedCornerShape(12.dp)
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    // 파일 이름 (예: pushup_20251116_213000.mp4)
-                                    Text(
-                                        text = videoRecord.file.name,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black
-                                    )
-
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    // ⭐️ 기록 정보 표시
-                                    if (recordInfo != null) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text("횟수: ${recordInfo.count}회", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-                                            Text("시간: ${recordInfo.time}", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-                                            Text("정확도: ${recordInfo.accuracy}%", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                                // 영상 선택 버튼
+                                Button(
+                                    onClick = {
+                                        pickedVideoUri = Uri.fromFile(videoRecord.file)
+                                        pickedVideoTimestamps = videoRecord.timestamps
+                                        pickedVideoTotalCount = videoRecord.recordItem?.totalCount ?: 0
+                                        askLoadDialog = false
+                                        loadableVideoRecords.clear()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)),
+                                    contentPadding = PaddingValues(12.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(videoRecord.file.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        if (recordInfo != null) {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("횟수: ${recordInfo.count}회", fontSize = 12.sp, color = Color.Gray)
+                                                Text("시간: ${recordInfo.time}", fontSize = 12.sp, color = Color.Gray)
+                                                Text("정확도: ${recordInfo.accuracy}%", fontSize = 12.sp, color = Color.Gray)
+                                            }
+                                        } else {
+                                            Text("기록 정보 없음", fontSize = 12.sp, color = Color.Red)
                                         }
-                                    } else {
-                                        Text("기록 정보 없음 (서버 미동기화)", fontSize = 12.sp, color = Color.Red)
                                     }
+                                }
+
+                                // ⭐️ 삭제 버튼
+                                IconButton(
+                                    onClick = { videoToDelete = videoRecord },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = "삭제", tint = Color.Gray)
                                 }
                             }
                         }
@@ -236,14 +245,11 @@ fun ExerciseCameraScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { askLoadDialog = false; loadableVideoRecords = null }) {
-                    Text(if (list?.isNotEmpty() == true) "선택 안 함" else "닫기")
-                }
+                TextButton(onClick = { askLoadDialog = false; loadableVideoRecords.clear() }) { Text("닫기") }
             }
         )
     }
 
-    // 3. 메인 카메라 화면 (두 다이얼로그 상태가 모두 false일 때만 표시)
     if (!askRecordDialog && !askLoadDialog) {
         LaunchedEffect(askRecordDialog, askLoadDialog) {
             if (!askRecordDialog && !askLoadDialog && startTime == null) {
@@ -252,10 +258,7 @@ fun ExerciseCameraScreen(
         }
 
         Box(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxSize().background(Color.Black),
-            ) {
-                // (카메라 Box... onResult 로직 수정 없음)
+            Row(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 Box(Modifier.weight(1f)) {
                     CameraSurface(
                         exerciseName = exerciseName,
@@ -268,6 +271,11 @@ fun ExerciseCameraScreen(
                                 if (fb.repCount > lastRepCount) {
                                     accuracyList.add(fb.accuracy)
                                     lastRepCount = fb.repCount
+
+                                    startTime?.let { start ->
+                                        val currentRecordTime = System.currentTimeMillis() - start
+                                        repTimestamps.add(currentRecordTime)
+                                    }
                                 }
                             }
                         },
@@ -276,28 +284,23 @@ fun ExerciseCameraScreen(
                     )
                 }
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        // ⭐️ [수정] padding과 shape를 제거하여 화면을 꽉 채우게 변경
-                        // .padding(vertical = 16.dp, horizontal = 8.dp) <- 삭제
-                        // .background(Color(0xFF111111), shape = MaterialTheme.shapes.medium) <- 삭제 후 아래로 변경
-                        .background(Color(0xFF111111)) // 둥근 모서리 없이 배경색만 적용
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF111111))
                 ) {
-                    // 패널 내용물에 약간의 내부 여백만 줌 (글자가 벽에 붙지 않게)
                     Box(modifier = Modifier.padding(16.dp)) {
-                        panelFor(exerciseMode, pickedVideoUri).run(exerciseName, instantFeedback)
+                        panelFor(exerciseMode, pickedVideoUri, pickedVideoTimestamps, pickedVideoTotalCount)
+                            .run(exerciseName, instantFeedback)
                     }
                 }
             }
 
-            // (뒤로가기 IconButton... onClick 수정 없음)
             IconButton(
                 onClick = {
                     finalRepCount = instantFeedback.repCount
-                    finalAvgAccuracy = if (accuracyList.isNotEmpty()) {
-                        accuracyList.average().toFloat() // 0.0 ~ 1.0
-                    } else { 0f }
+                    finalAvgAccuracy = if (accuracyList.isNotEmpty()) accuracyList.average().toFloat() else 0f
+
+                    if (shouldRecord && savedVideoFile != null) {
+                        saveRepTimestamps(savedVideoFile!!, repTimestamps)
+                    }
 
                     performBackAndPost(
                         scope = scope,
@@ -306,40 +309,51 @@ fun ExerciseCameraScreen(
                         setExiting = { exiting = it },
                         cameraHandle = cameraHandle,
                         startTime = startTime,
-
-                        // ⭐️ 3. setPlayTime 콜백 제거 (performBackAndPost 내부에서만 사용)
-                        // setPlayTime = { playTimeInSeconds = it },
-
                         finalRepCount = finalRepCount,
                         finalAvgAccuracy = finalAvgAccuracy,
-
                         shouldRecord = shouldRecord,
                         savedVideoFile = savedVideoFile,
                         exerciseMode = exerciseMode,
                         userExerciseId = userExerciseId,
-
-                        // ⭐️ 4. onShowResult -> onNavigateToResult로 변경
                         onNavigateToResult = onNavigateToResult,
-
                         onNavigateBack = onNavigateBack
                     )
                 },
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(12.dp)
-                    .size(40.dp)
-                    .background(Color(0x55000000), shape = MaterialTheme.shapes.small)
+                modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(40.dp).background(Color(0x55000000), shape = MaterialTheme.shapes.small)
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로", tint = Color.White)
             }
         }
     }
-
-    // ⭐️ 5. 'if (showResultDialog)' 블록 전체 삭제
-    // if (showResultDialog) { ... }
 }
 
-/** 뒤로가기 + 서버 전송 */
+// ⭐️ 파일 삭제 헬퍼 함수
+fun deleteVideoAndJson(videoFile: File) {
+    try {
+        // 1. 영상 파일 삭제
+        if (videoFile.exists()) videoFile.delete()
+
+        // 2. JSON 파일 삭제
+        val jsonFile = File(videoFile.parent, videoFile.nameWithoutExtension + ".json")
+        if (jsonFile.exists()) jsonFile.delete()
+
+        Log.d("DeleteVideo", "파일 삭제 완료: ${videoFile.name}")
+    } catch (e: Exception) {
+        Log.e("DeleteVideo", "파일 삭제 실패", e)
+    }
+}
+
+fun saveRepTimestamps(videoFile: File, timestamps: List<Long>) {
+    try {
+        val jsonFile = File(videoFile.parent, videoFile.nameWithoutExtension + ".json")
+        val jsonArray = JSONArray(timestamps)
+        FileWriter(jsonFile).use { it.write(jsonArray.toString()) }
+        Log.d("SaveRecord", "타이밍 데이터 저장 완료: ${jsonFile.absolutePath}")
+    } catch (e: Exception) {
+        Log.e("SaveRecord", "데이터 저장 실패", e)
+    }
+}
+
 private fun performBackAndPost(
     scope: CoroutineScope,
     context: Context,
@@ -347,21 +361,13 @@ private fun performBackAndPost(
     setExiting: (Boolean) -> Unit,
     cameraHandle: CameraHandle?,
     startTime: Long?,
-
-    // ⭐️ 6. setPlayTime 파라미터 제거
-    // setPlayTime: (Long) -> Unit,
-
     finalRepCount: Int,
-    finalAvgAccuracy: Float, // (0.0 ~ 1.0 스케일)
-
+    finalAvgAccuracy: Float,
     shouldRecord: Boolean,
     savedVideoFile: File?,
     exerciseMode: ExerciseMode,
     userExerciseId: Long,
-
-    // ⭐️ 7. onShowResult -> onNavigateToResult로 변경
     onNavigateToResult: (reps: Int, accuracy: Float, time: Long, path: String?) -> Unit,
-
     onNavigateBack: () -> Unit
 ) {
     if (exiting) return
@@ -372,13 +378,11 @@ private fun performBackAndPost(
 
     val base = startTime ?: System.currentTimeMillis()
     val durationSec = (System.currentTimeMillis() - base) / 1000
-    // setPlayTime(durationSec) // ⭐️ (제거)
 
     if (exerciseMode !is ExerciseMode.Correct) {
         scope.launch {
             val startedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base))
             val avgAccPercent = (finalAvgAccuracy * 100.0)
-
             val request = RecordCreateRequest(
                 userExerciseId = userExerciseId,
                 startedAt = startedAt,
@@ -387,51 +391,25 @@ private fun performBackAndPost(
                 avgAccuracy = avgAccPercent,
                 savePath = savedVideoFile?.absolutePath
             )
-
             try {
                 val token = RetrofitClient.accessToken
-                if (token.isNullOrBlank()) {
-                    Toast.makeText(context, "토큰이 없어 기록 전송을 건너뜁니다.", Toast.LENGTH_SHORT).show()
-                } else {
-                    val resp = RetrofitClient.apiService.createRecord(
-                        token = "Bearer $token",
-                        request = request
-                    )
-                    if (!resp.success) {
-                        Toast.makeText(context, "기록 저장 실패: ${resp.message}", Toast.LENGTH_SHORT).show()
-                    }
+                if (!token.isNullOrBlank()) {
+                    RetrofitClient.apiService.createRecord("Bearer $token", request)
                 }
-            } catch (e: Exception) {
-                Toast.makeText(context, "기록 저장 오류: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
+            } catch (e: Exception) { e.printStackTrace() }
         }
     }
 
-    // ⭐️ 8. 모드별 결과/종료 로직 수정
     when (exerciseMode) {
         ExerciseMode.Record,
-        ExerciseMode.Competition  -> {
-            // (경로 생성용) 저장 경로 문자열 준비
-            val savePathMessage = when {
-                shouldRecord && savedVideoFile != null -> savedVideoFile?.absolutePath
-                shouldRecord -> "저장 실패"
-                else -> null // "N/A" 대신 null을 전달 (ResultScreen에서 처리)
-            }
-
-            // 새 콜백 호출
-            onNavigateToResult(
-                finalRepCount,
-                (finalAvgAccuracy * 100.0).toFloat(), // 0-100 스케일
-                durationSec,
-                savePathMessage
-            )
+        ExerciseMode.Competition -> {
+            val savePathMessage = if (shouldRecord && savedVideoFile != null) savedVideoFile?.absolutePath else null
+            onNavigateToResult(finalRepCount, (finalAvgAccuracy * 100.0).toFloat(), durationSec, savePathMessage)
         }
         ExerciseMode.Correct -> onNavigateBack()
     }
 }
 
-// ⭐️ 3. 로컬 비디오와 서버 기록을 매칭하여 불러오는 함수
-// (com.example.myapplication.network.RetrofitClient의 apiService를 사용한다고 가정)
 suspend fun loadMatchedVideos(
     context: Context,
     exerciseName: String,
@@ -439,35 +417,35 @@ suspend fun loadMatchedVideos(
 ): List<LocalVideoRecord> {
     if (authToken.isNullOrBlank()) return emptyList()
 
-    // 1. 현재 운동명으로 필터링된 로컬 비디오 파일 목록을 가져옵니다.
     val localFiles = MediaRepository.listVideos(context)
         .filter { it.name.startsWith(exerciseName.lowercase()) }
 
-    // 2. 서버 기록을 불러옴 (비디오 경로 매칭을 위해 전체 기록 중 첫 페이지를 불러온다고 가정)
     val serverRecords: List<com.example.myapplication.data.ExerciseRecordItem> = try {
-        val resp = RetrofitClient.apiService.getExerciseRecords(
-            token = "Bearer $authToken",
-            page = 1, // 첫 페이지 10개만 로드하는 것으로 가정 (성능을 위해 필요 시 페이지네이션 로직 확장 필요)
-            exerciseId = null
-        )
+        val resp = RetrofitClient.apiService.getExerciseRecords("Bearer $authToken", 1, null)
         resp.data?.records ?: emptyList()
-    } catch (e: Exception) {
-        Log.e("ExerciseCameraScreen", "❌ 기록 로드 실패", e)
-        emptyList()
-    }
+    } catch (e: Exception) { emptyList() }
 
-    // 3. 서버 기록을 비디오 절대 경로(videoPath)로 매핑합니다.
-    val recordsByPath = serverRecords
-        .filter { !it.videoPath.isNullOrEmpty() }
-        .associateBy { it.videoPath!! }
+    val recordsByPath = serverRecords.filter { !it.videoPath.isNullOrEmpty() }.associateBy { it.videoPath!! }
 
-    // 4. 로컬 파일과 서버 기록을 매칭하여 반환합니다.
     return localFiles.map { file ->
         val record = recordsByPath[file.absolutePath]
-        LocalVideoRecord(file, record)
+
+        val jsonFile = File(file.parent, file.nameWithoutExtension + ".json")
+        val timestamps = mutableListOf<Long>()
+        if (jsonFile.exists()) {
+            try {
+                val jsonString = jsonFile.readText()
+                val jsonArray = JSONArray(jsonString)
+                for (i in 0 until jsonArray.length()) {
+                    timestamps.add(jsonArray.getLong(i))
+                }
+            } catch (e: Exception) { e.printStackTrace() }
+        }
+
+        LocalVideoRecord(file, record, timestamps)
     }
 }
-/* 화면 고정 유틸 (수정 없음) */
+
 @Composable
 fun LockScreenOrientation(orientation: Int) {
     val context = LocalContext.current
@@ -485,9 +463,7 @@ fun KeepScreenOn() {
     DisposableEffect(Unit) {
         val activity = context.findActivity() ?: return@DisposableEffect onDispose {}
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
 

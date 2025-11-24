@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.screens.exercise.PoseFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.runtime.DisposableEffect
 // ⭐️ 1. CorrectPanel에서 가져온 상수 (경로, 태그 등)
 private const val TAG = "RecordPanel" // (태그 이름 변경)
 private const val DEFAULT_INTERVAL_MS = 300L
@@ -61,7 +63,29 @@ fun RecordPanel(
     val currentImage: ImageBitmap? by remember(guidePath, index, imageFiles) {
         mutableStateOf(loadAssetBitmap(assetManager, guidePath, imageFiles.getOrNull(index)))
     }
+    val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
 
+    // ⭐️ 2. 이전 카운트를 기억할 변수
+    var prevCount by remember { mutableIntStateOf(feedback.repCount) }
+
+    // 자원 해제
+    DisposableEffect(Unit) {
+        onDispose { toneGenerator.release() }
+    }
+
+    // ⭐️ 3. 카운트가 올라갈 때마다 소리 재생
+    LaunchedEffect(feedback.repCount) {
+        if (feedback.repCount > prevCount) {
+            // 소리 재생 (TONE_PROP_BEEP 또는 TONE_CDMA_ALERT_CALL_GUARD 등 선택 가능)
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 150) // 150ms 동안 "삑!"
+            prevCount = feedback.repCount
+        }
+    }
+
+    // 만약 feedback.repCount가 0으로 초기화되면 prevCount도 초기화 (재시작 시 필요)
+    LaunchedEffect(feedback.repCount) {
+        if (feedback.repCount == 0) prevCount = 0
+    }
     // ⭐️ 4. 슬라이드쇼 로직 (CorrectPanel에서 복사)
     LaunchedEffect(imageFiles, intervalMs) {
         if (imageFiles.size >= 2 && intervalMs > 0) {
@@ -104,7 +128,23 @@ fun RecordPanel(
 
         Spacer(Modifier.height(16.dp))
 
-        // (피드백 리스트는 기록 모드에서는 제외)
+        if (feedback.feedbackList.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+
+            feedback.feedbackList.forEach { msg ->
+                // 🟢 "전신"이라는 단어가 포함된 메세지(경고)만 보여주고,
+                //    나머지 자세 교정 피드백은 무시합니다.
+                if (msg.contains("전신")) {
+                    Text(
+                        text = msg,
+                        color = Color(0xFFFF5252), // 경고니까 빨간색 유지
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(4.dp)
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
 

@@ -25,11 +25,21 @@ class RecordContentPanel : ContentPanel() {
     }
 }
 
+
+// ⭐️ [수정] ContentPanel은 앞서 수정한 그대로 유지 (rivalTotalCount 포함)
 class CompetitionContentPanel(
-    private val loadUri: Uri?
+    private val loadUri: Uri?,
+    private val rivalTimestamps: List<Long>,
+    private val rivalTotalCount: Int
 ) : ContentPanel() {
     @Composable
     override fun run(exerciseName: String, feedback: PoseFeedback) {
-        CompetitionPanel(exerciseName = exerciseName, feedback = feedback, loadUri = loadUri)
+        CompetitionPanel(
+            exerciseName = exerciseName,
+            feedback = feedback,
+            loadUri = loadUri,
+            rivalTimestamps = rivalTimestamps,
+            rivalTotalCount = rivalTotalCount
+        )
     }
 }

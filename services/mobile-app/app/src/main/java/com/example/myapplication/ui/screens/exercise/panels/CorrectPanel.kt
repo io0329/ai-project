@@ -1,6 +1,8 @@
 package com.example.myapplication.ui.screens.exercise.panels
 
 import android.graphics.BitmapFactory
+import android.media.AudioManager // ⭐️ 추가
+import android.media.ToneGenerator // ⭐️ 추가
 import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
@@ -49,12 +51,34 @@ fun CorrectPanel(
     val context = LocalContext.current
     val guidePath = remember(exerciseName) { ASSET_ROOT + exerciseName }
 
-    // ---------------- TTS ----------------
+    // ---------------- Sound (Beep) ----------------
+    // ⭐️ [추가] 카운트 알림음을 위한 ToneGenerator 생성
+    val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
+    var prevCount by remember { mutableIntStateOf(feedback.repCount) }
     val ttsManager = remember { TTSManager(context) }
     var lastSpoken by remember { mutableStateOf("") }
 
+    // ⭐️ [추가] 횟수가 증가하면 소리 재생
+    LaunchedEffect(feedback.repCount) {
+        if (feedback.repCount > prevCount) {
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+            prevCount = feedback.repCount
+
+            lastSpoken = ""
+        }
+        // 리셋 대응
+        if (feedback.repCount == 0) prevCount = 0
+    }
+
+    // ---------------- TTS ----------------
+
+
+    // ⭐️ [수정] TTS와 ToneGenerator 리소스 해제
     DisposableEffect(Unit) {
-        onDispose { ttsManager.shutdown() }
+        onDispose {
+            ttsManager.shutdown()
+            toneGenerator.release() // 소리 리소스 해제
+        }
     }
 
     LaunchedEffect(feedback.feedbackList) {
@@ -97,7 +121,7 @@ fun CorrectPanel(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 카운트
+
 
         // 피드백
         if (feedback.feedbackList.isEmpty()) {

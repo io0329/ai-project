@@ -89,16 +89,12 @@ dependencies {
     //가이드페이지때문에 추가
     implementation("com.google.accompanist:accompanist-pager:0.32.0")
     implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0")
-    // OkHttp 로깅
+    implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     // 또는 Firebase BOM을 이미 사용 중이라면 그것과 연동될 수 있습니다.
-    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
-    implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
-    implementation("androidx.activity:activity-ktx:1.8.2")
-
-
-    // ML Kit Vision Common (PoseDetectorOptionsBase가 여기에 포함됨)
-    implementation("com.google.mlkit:vision-common:17.0.0")
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta3")
+    implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta3")
+    implementation("com.google.mlkit:vision-common:17.3.0")
 
     // CameraX 연동에 필요
     implementation("com.google.mlkit:camera:16.0.0-beta3")
