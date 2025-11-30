@@ -28,6 +28,7 @@ import com.example.myapplication.ui.screens.exercise.panels.*
 import com.example.myapplication.network.RetrofitClient
 import com.example.myapplication.data.RecordCreateRequest
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileWriter
@@ -36,7 +37,8 @@ import java.util.Date
 import java.util.Locale
 import org.json.JSONArray
 
-// 데이터 모델
+// ... (기존 데이터 모델 유지) ...
+
 data class LocalVideoRecord(
     val file: File,
     val recordItem: com.example.myapplication.data.ExerciseRecordItem?,
@@ -69,16 +71,56 @@ data class PoseFeedback(
     val accuracy: Float = 0f
 )
 
+// ContentPanel Factory & Interfaces
+interface ContentPanel {
+    @Composable
+    fun run(exerciseName: String, feedback: PoseFeedback)
+}
+
+class CorrectContentPanel : ContentPanel {
+    @Composable
+    override fun run(exerciseName: String, feedback: PoseFeedback) {
+        CorrectPanel(exerciseName, feedback)
+    }
+}
+
+class RecordContentPanel : ContentPanel {
+    @Composable
+    override fun run(exerciseName: String, feedback: PoseFeedback) {
+        RecordPanel(exerciseName, feedback)
+    }
+}
+
+class CompetitionContentPanel(
+    private val uri: Uri?,
+    private val timestamps: List<Long>,
+    private val totalCount: Int,
+    private val shouldPlay: Boolean
+) : ContentPanel {
+    @Composable
+    override fun run(exerciseName: String, feedback: PoseFeedback) {
+        CompetitionPanel(
+            exerciseName = exerciseName,
+            feedback = feedback,
+            loadUri = uri,
+            rivalTimestamps = timestamps,
+            rivalTotalCount = totalCount,
+            shouldPlay = shouldPlay
+        )
+    }
+}
+
 fun panelFor(
     mode: ExerciseMode,
     latestVideoUri: Uri?,
     rivalTimestamps: List<Long>,
-    rivalTotalCount: Int
+    rivalTotalCount: Int,
+    shouldPlay: Boolean
 ): ContentPanel =
     when (mode) {
         ExerciseMode.Correct     -> CorrectContentPanel()
         ExerciseMode.Record      -> RecordContentPanel()
-        ExerciseMode.Competition -> CompetitionContentPanel(latestVideoUri, rivalTimestamps, rivalTotalCount)
+        ExerciseMode.Competition -> CompetitionContentPanel(latestVideoUri, rivalTimestamps, rivalTotalCount, shouldPlay)
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,11 +147,15 @@ fun ExerciseCameraScreen(
     var startTime by remember { mutableStateOf<Long?>(null) }
     val repTimestamps = remember { mutableStateListOf<Long>() }
 
+    // 파일 상태 변수 (초기값 null)
     var savedVideoFile by remember { mutableStateOf<File?>(null) }
+
     var cameraHandle by remember { mutableStateOf<CameraHandle?>(null) }
     var exiting by remember { mutableStateOf(false) }
 
+    // State Variables
     var shouldRecord by remember { mutableStateOf(false) }
+    var userWantsToRecord by remember { mutableStateOf(false) }
     var askRecordDialog by remember { mutableStateOf(false) }
 
     var pickedVideoUri by remember { mutableStateOf<Uri?>(null) }
@@ -118,49 +164,114 @@ fun ExerciseCameraScreen(
 
     var askLoadDialog by remember { mutableStateOf(false) }
 
-    // ⭐️ [수정] 리스트 상태 관리 (삭제 시 갱신 위함)
     val loadableVideoRecords = remember { mutableStateListOf<LocalVideoRecord>() }
-    var isLoadingVideos by remember { mutableStateOf(false) } // 로딩 상태
-    var videoToDelete by remember { mutableStateOf<LocalVideoRecord?>(null) } // 삭제할 영상 임시 저장
+    var isLoadingVideos by remember { mutableStateOf(false) }
+    var videoToDelete by remember { mutableStateOf<LocalVideoRecord?>(null) }
+
+    // Count & Wait States
+    var countdownValue by remember { mutableIntStateOf(0) }
+    var isWaitingForBody by remember { mutableStateOf(false) }
+    var isDetectionPaused by remember { mutableStateOf(false) }
 
     LaunchedEffect(exerciseMode) {
         if (exerciseMode is ExerciseMode.Record || exerciseMode is ExerciseMode.Competition) {
             askRecordDialog = true
-        } else { shouldRecord = false }
+        }
         if (exerciseMode is ExerciseMode.Competition) {
             askLoadDialog = true
         } else { pickedVideoUri = null }
     }
 
+    // 2초 대기 타이머
+    LaunchedEffect(isDetectionPaused) {
+        if (isDetectionPaused) {
+            delay(2000L)
+            isDetectionPaused = false
+        }
+    }
+
+    // 감지 로직: 전신 경고가 없는가?
+    val isBodyVisible = remember(instantFeedback.feedbackList) {
+        instantFeedback.feedbackList.none { it.contains("전신") }
+    }
+
+    LaunchedEffect(isBodyVisible, isWaitingForBody, isDetectionPaused) {
+        if (isWaitingForBody && !isDetectionPaused && isBodyVisible) {
+            delay(500L)
+            if (instantFeedback.feedbackList.none { it.contains("전신") }) {
+                isWaitingForBody = false
+                countdownValue = 3
+            }
+        }
+    }
+
+    // ⭐️ [수정 1] 카운트다운 완료 시 파일을 미리 생성합니다.
+    LaunchedEffect(countdownValue) {
+        if (countdownValue > 0) {
+            delay(1000L)
+            countdownValue -= 1
+
+            if (countdownValue == 0) {
+                startTime = System.currentTimeMillis()
+                if (userWantsToRecord) {
+                    // 녹화 시작 전에 파일을 먼저 만들어서 상태 변수에 저장합니다.
+                    val (file, _) = MediaRepository.prepareCameraXFileOutput(context, exerciseName)
+                    savedVideoFile = file
+
+                    // 그 다음 녹화 시작 신호를 보냅니다.
+                    shouldRecord = true
+                }
+            }
+        }
+    }
+
+    // --- Dialogs ---
+
     if (askRecordDialog) {
         AlertDialog(
-            onDismissRequest = { shouldRecord = false; askRecordDialog = false },
+            onDismissRequest = {
+                userWantsToRecord = false
+                askRecordDialog = false
+                if (exerciseMode !is ExerciseMode.Competition) {
+                    isWaitingForBody = true
+                    isDetectionPaused = true
+                }
+            },
             title = { Text("영상 저장할까요?") },
-            text = { Text("현재 세션을 영상으로 저장할지 선택하세요.") },
-            confirmButton = { TextButton(onClick = { shouldRecord = true; askRecordDialog = false }) { Text("예, 저장") } },
-            dismissButton = { TextButton(onClick = { shouldRecord = false; askRecordDialog = false }) { Text("아니오") } }
+            text = { Text("확인을 누르고 카메라 앞에 서면 자동으로 시작됩니다.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    userWantsToRecord = true
+                    askRecordDialog = false
+                    if (exerciseMode !is ExerciseMode.Competition) {
+                        isWaitingForBody = true
+                        isDetectionPaused = true
+                    }
+                }) { Text("예, 저장") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    userWantsToRecord = false
+                    askRecordDialog = false
+                    if (exerciseMode !is ExerciseMode.Competition) {
+                        isWaitingForBody = true
+                        isDetectionPaused = true
+                    }
+                }) { Text("아니오") }
+            }
         )
     }
 
-    // ⭐️ [추가] 삭제 확인 다이얼로그
     if (videoToDelete != null) {
         AlertDialog(
             onDismissRequest = { videoToDelete = null },
             title = { Text("영상 삭제") },
-            text = { Text("정말 '${videoToDelete!!.file.name}' 영상을 삭제하시겠습니까?\n(복구할 수 없습니다)") },
+            text = { Text("정말 삭제하시겠습니까?") },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        videoToDelete?.let { record ->
-                            // 파일 및 JSON 삭제
-                            deleteVideoAndJson(record.file)
-                            // 리스트에서 제거
-                            loadableVideoRecords.remove(record)
-                        }
-                        videoToDelete = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)
-                ) { Text("삭제") }
+                TextButton(onClick = {
+                    videoToDelete?.let { deleteVideoAndJson(it.file); loadableVideoRecords.remove(it) }
+                    videoToDelete = null
+                }, colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)) { Text("삭제") }
             },
             dismissButton = { TextButton(onClick = { videoToDelete = null }) { Text("취소") } }
         )
@@ -168,76 +279,74 @@ fun ExerciseCameraScreen(
 
     if (askLoadDialog) {
         val authToken = RetrofitClient.accessToken
-
         LaunchedEffect(Unit) {
-            if (loadableVideoRecords.isEmpty()) { // 중복 로드 방지
+            if (loadableVideoRecords.isEmpty()) {
                 isLoadingVideos = true
                 val loaded = loadMatchedVideos(context, exerciseName, authToken)
-                loadableVideoRecords.clear()
-                loadableVideoRecords.addAll(loaded)
-                isLoadingVideos = false
+                loadableVideoRecords.clear(); loadableVideoRecords.addAll(loaded); isLoadingVideos = false
             }
         }
-
         AlertDialog(
-            onDismissRequest = { askLoadDialog = false; loadableVideoRecords.clear() },
+            onDismissRequest = {
+                askLoadDialog = false; loadableVideoRecords.clear()
+                isWaitingForBody = true
+                isDetectionPaused = true
+            },
             title = { Text("비교할 영상 선택") },
             text = {
-                if (isLoadingVideos) {
-                    Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                } else if (loadableVideoRecords.isEmpty()) {
-                    Text("해당 운동의 저장된 영상이 없습니다.")
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(loadableVideoRecords) { videoRecord ->
-                            val recordInfo = videoRecord.recordItem?.let { mapToDisplayInfo(it) }
+                if (isLoadingVideos) CircularProgressIndicator()
+                else if (loadableVideoRecords.isEmpty()) Text("해당 운동의 저장된 영상이 없습니다.")
+                else LazyColumn(modifier = Modifier.heightIn(max=300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(loadableVideoRecords) { videoRecord ->
+                        val recordInfo = videoRecord.recordItem?.let { mapToDisplayInfo(it) }
 
-                            // ⭐️ [수정] Row로 감싸서 버튼 + 삭제 아이콘 배치
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // 영상 선택 버튼
-                                Button(
-                                    onClick = {
-                                        pickedVideoUri = Uri.fromFile(videoRecord.file)
-                                        pickedVideoTimestamps = videoRecord.timestamps
-                                        pickedVideoTotalCount = videoRecord.recordItem?.totalCount ?: 0
-                                        askLoadDialog = false
-                                        loadableVideoRecords.clear()
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)),
-                                    contentPadding = PaddingValues(12.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                        Button(
+                            onClick = {
+                                pickedVideoUri = Uri.fromFile(videoRecord.file)
+                                pickedVideoTimestamps = videoRecord.timestamps
+                                pickedVideoTotalCount = videoRecord.recordItem?.totalCount ?: 0
+                                askLoadDialog = false; loadableVideoRecords.clear()
+                                isWaitingForBody = true
+                                isDetectionPaused = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        Text(videoRecord.file.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        if (recordInfo != null) {
-                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("횟수: ${recordInfo.count}회", fontSize = 12.sp, color = Color.Gray)
-                                                Text("시간: ${recordInfo.time}", fontSize = 12.sp, color = Color.Gray)
-                                                Text("정확도: ${recordInfo.accuracy}%", fontSize = 12.sp, color = Color.Gray)
-                                            }
-                                        } else {
-                                            Text("기록 정보 없음", fontSize = 12.sp, color = Color.Red)
-                                        }
+                                    Text(
+                                        text = videoRecord.file.name,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    IconButton(
+                                        onClick = { videoToDelete = videoRecord },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "삭제", tint = Color.Gray)
                                     }
                                 }
 
-                                // ⭐️ 삭제 버튼
-                                IconButton(
-                                    onClick = { videoToDelete = videoRecord },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "삭제", tint = Color.Gray)
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                if (recordInfo != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("횟수: ${recordInfo.count}회", fontSize = 13.sp, color = Color.DarkGray)
+                                        Text("시간: ${recordInfo.time}", fontSize = 13.sp, color = Color.DarkGray)
+                                        Text("정확도: ${recordInfo.accuracy}%", fontSize = 13.sp, color = Color.DarkGray)
+                                    }
+                                } else {
+                                    Text("기록 정보 없음", fontSize = 12.sp, color = Color.Red)
                                 }
                             }
                         }
@@ -245,14 +354,18 @@ fun ExerciseCameraScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { askLoadDialog = false; loadableVideoRecords.clear() }) { Text("닫기") }
+                TextButton(onClick = {
+                    askLoadDialog = false; loadableVideoRecords.clear()
+                    isWaitingForBody = true
+                    isDetectionPaused = true
+                }) { Text("닫기") }
             }
         )
     }
 
     if (!askRecordDialog && !askLoadDialog) {
         LaunchedEffect(askRecordDialog, askLoadDialog) {
-            if (!askRecordDialog && !askLoadDialog && startTime == null) {
+            if (exerciseMode is ExerciseMode.Correct && startTime == null) {
                 startTime = System.currentTimeMillis()
             }
         }
@@ -260,35 +373,39 @@ fun ExerciseCameraScreen(
         Box(Modifier.fillMaxSize()) {
             Row(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 Box(Modifier.weight(1f)) {
+                    // ⭐️ [수정 2] 미리 만든 savedVideoFile을 CameraSurface에 전달합니다.
                     CameraSurface(
                         exerciseName = exerciseName,
                         shouldRecord = shouldRecord,
-                        onResult = { fb, isError, msg ->
-                            if (isError) {
-                                Log.e("CameraSurface", msg ?: "Unknown")
-                            } else {
-                                instantFeedback = fb
-                                if (fb.repCount > lastRepCount) {
-                                    accuracyList.add(fb.accuracy)
-                                    lastRepCount = fb.repCount
+                        outputFile = savedVideoFile, // <-- 전달!
 
-                                    startTime?.let { start ->
-                                        val currentRecordTime = System.currentTimeMillis() - start
-                                        repTimestamps.add(currentRecordTime)
-                                    }
+                        onResult = { fb, isError, msg ->
+                            if (isError) Log.e("CameraSurface", msg ?: "Error")
+                            else {
+                                instantFeedback = fb
+                                if (startTime != null && fb.repCount > lastRepCount) {
+                                    accuracyList.add(fb.accuracy); lastRepCount = fb.repCount
+                                    startTime?.let { start -> repTimestamps.add(System.currentTimeMillis() - start) }
                                 }
                             }
                         },
                         onProvideHandle = { handle -> cameraHandle = handle },
-                        onRecordingStarted = { file -> savedVideoFile = file }
+                        // 이미 위에서 생성해서 할당했으므로 여기서는 아무것도 안 해도 됩니다.
+                        onRecordingStarted = { }
                     )
                 }
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF111111))
-                ) {
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF111111))) {
                     Box(modifier = Modifier.padding(16.dp)) {
-                        panelFor(exerciseMode, pickedVideoUri, pickedVideoTimestamps, pickedVideoTotalCount)
-                            .run(exerciseName, instantFeedback)
+
+                        val shouldPlayRival = if (exerciseMode is ExerciseMode.Competition) shouldRecord else true
+
+                        panelFor(
+                            mode = exerciseMode,
+                            latestVideoUri = pickedVideoUri,
+                            rivalTimestamps = pickedVideoTimestamps,
+                            rivalTotalCount = pickedVideoTotalCount,
+                            shouldPlay = shouldPlayRival
+                        ).run(exerciseName, instantFeedback)
                     }
                 }
             }
@@ -297,168 +414,95 @@ fun ExerciseCameraScreen(
                 onClick = {
                     finalRepCount = instantFeedback.repCount
                     finalAvgAccuracy = if (accuracyList.isNotEmpty()) accuracyList.average().toFloat() else 0f
-
-                    if (shouldRecord && savedVideoFile != null) {
-                        saveRepTimestamps(savedVideoFile!!, repTimestamps)
-                    }
-
-                    performBackAndPost(
-                        scope = scope,
-                        context = context,
-                        exiting = exiting,
-                        setExiting = { exiting = it },
-                        cameraHandle = cameraHandle,
-                        startTime = startTime,
-                        finalRepCount = finalRepCount,
-                        finalAvgAccuracy = finalAvgAccuracy,
-                        shouldRecord = shouldRecord,
-                        savedVideoFile = savedVideoFile,
-                        exerciseMode = exerciseMode,
-                        userExerciseId = userExerciseId,
-                        onNavigateToResult = onNavigateToResult,
-                        onNavigateBack = onNavigateBack
-                    )
+                    if (shouldRecord && savedVideoFile != null) saveRepTimestamps(savedVideoFile!!, repTimestamps)
+                    performBackAndPost(scope, context, exiting, { exiting = it }, cameraHandle, startTime, finalRepCount, finalAvgAccuracy, shouldRecord, savedVideoFile, exerciseMode, userExerciseId, onNavigateToResult, onNavigateBack)
                 },
                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(40.dp).background(Color(0x55000000), shape = MaterialTheme.shapes.small)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로", tint = Color.White)
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+
+            if (isWaitingForBody || isDetectionPaused) {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = Color.White)
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = if (isDetectionPaused) "준비하세요..." else "전신이 나오게 서주세요",
+                            color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold
+                        )
+                        if (!isDetectionPaused) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("인식되면 운동이 시작됩니다", color = Color.LightGray, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+
+            if (countdownValue > 0) {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                    Text(countdownValue.toString(), color = Color.White, fontSize = 150.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
     }
 }
 
-// ⭐️ 파일 삭제 헬퍼 함수
+// ... (하단 헬퍼 함수들 유지) ...
 fun deleteVideoAndJson(videoFile: File) {
     try {
-        // 1. 영상 파일 삭제
         if (videoFile.exists()) videoFile.delete()
-
-        // 2. JSON 파일 삭제
         val jsonFile = File(videoFile.parent, videoFile.nameWithoutExtension + ".json")
         if (jsonFile.exists()) jsonFile.delete()
-
-        Log.d("DeleteVideo", "파일 삭제 완료: ${videoFile.name}")
-    } catch (e: Exception) {
-        Log.e("DeleteVideo", "파일 삭제 실패", e)
-    }
+        Log.d("Delete", "Deleted ${videoFile.name}")
+    } catch (e: Exception) { Log.e("Delete", "Failed", e) }
 }
-
 fun saveRepTimestamps(videoFile: File, timestamps: List<Long>) {
     try {
         val jsonFile = File(videoFile.parent, videoFile.nameWithoutExtension + ".json")
         val jsonArray = JSONArray(timestamps)
         FileWriter(jsonFile).use { it.write(jsonArray.toString()) }
-        Log.d("SaveRecord", "타이밍 데이터 저장 완료: ${jsonFile.absolutePath}")
-    } catch (e: Exception) {
-        Log.e("SaveRecord", "데이터 저장 실패", e)
-    }
+        Log.d("Save", "Saved timestamps")
+    } catch (e: Exception) { Log.e("Save", "Failed", e) }
 }
-
-private fun performBackAndPost(
-    scope: CoroutineScope,
-    context: Context,
-    exiting: Boolean,
-    setExiting: (Boolean) -> Unit,
-    cameraHandle: CameraHandle?,
-    startTime: Long?,
-    finalRepCount: Int,
-    finalAvgAccuracy: Float,
-    shouldRecord: Boolean,
-    savedVideoFile: File?,
-    exerciseMode: ExerciseMode,
-    userExerciseId: Long,
-    onNavigateToResult: (reps: Int, accuracy: Float, time: Long, path: String?) -> Unit,
-    onNavigateBack: () -> Unit
-) {
+private fun performBackAndPost(scope: CoroutineScope, context: Context, exiting: Boolean, setExiting: (Boolean) -> Unit, cameraHandle: CameraHandle?, startTime: Long?, finalRepCount: Int, finalAvgAccuracy: Float, shouldRecord: Boolean, savedVideoFile: File?, exerciseMode: ExerciseMode, userExerciseId: Long, onNavigateToResult: (reps: Int, accuracy: Float, time: Long, path: String?) -> Unit, onNavigateBack: () -> Unit) {
     if (exiting) return
     setExiting(true)
-
     try { cameraHandle?.stopRecording() } catch (_: Throwable) {}
     try { cameraHandle?.release() } catch (_: Throwable) {}
-
     val base = startTime ?: System.currentTimeMillis()
     val durationSec = (System.currentTimeMillis() - base) / 1000
 
     if (exerciseMode !is ExerciseMode.Correct) {
         scope.launch {
-            val startedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base))
-            val avgAccPercent = (finalAvgAccuracy * 100.0)
-            val request = RecordCreateRequest(
-                userExerciseId = userExerciseId,
-                startedAt = startedAt,
-                totalDurationSec = durationSec,
-                totalCount = finalRepCount,
-                avgAccuracy = avgAccPercent,
-                savePath = savedVideoFile?.absolutePath
-            )
-            try {
-                val token = RetrofitClient.accessToken
-                if (!token.isNullOrBlank()) {
-                    RetrofitClient.apiService.createRecord("Bearer $token", request)
-                }
-            } catch (e: Exception) { e.printStackTrace() }
+            val request = RecordCreateRequest(userExerciseId, SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(base)), durationSec, finalRepCount, (finalAvgAccuracy * 100.0), savedVideoFile?.absolutePath)
+            try { RetrofitClient.apiService.createRecord("Bearer ${RetrofitClient.accessToken}", request) } catch (e: Exception) { e.printStackTrace() }
         }
     }
-
     when (exerciseMode) {
-        ExerciseMode.Record,
-        ExerciseMode.Competition -> {
-            val savePathMessage = if (shouldRecord && savedVideoFile != null) savedVideoFile?.absolutePath else null
-            onNavigateToResult(finalRepCount, (finalAvgAccuracy * 100.0).toFloat(), durationSec, savePathMessage)
-        }
+        ExerciseMode.Record, ExerciseMode.Competition -> onNavigateToResult(finalRepCount, (finalAvgAccuracy * 100.0).toFloat(), durationSec, if (shouldRecord && savedVideoFile != null) savedVideoFile?.absolutePath else null)
         ExerciseMode.Correct -> onNavigateBack()
     }
 }
-
-suspend fun loadMatchedVideos(
-    context: Context,
-    exerciseName: String,
-    authToken: String?
-): List<LocalVideoRecord> {
+suspend fun loadMatchedVideos(context: Context, exerciseName: String, authToken: String?): List<LocalVideoRecord> {
     if (authToken.isNullOrBlank()) return emptyList()
-
-    val localFiles = MediaRepository.listVideos(context)
-        .filter { it.name.startsWith(exerciseName.lowercase()) }
-
-    val serverRecords: List<com.example.myapplication.data.ExerciseRecordItem> = try {
-        val resp = RetrofitClient.apiService.getExerciseRecords("Bearer $authToken", 1, null)
-        resp.data?.records ?: emptyList()
-    } catch (e: Exception) { emptyList() }
-
+    val localFiles = MediaRepository.listVideos(context).filter { it.name.startsWith(exerciseName.lowercase()) }
+    val serverRecords = try { RetrofitClient.apiService.getExerciseRecords("Bearer $authToken", 1, null).data?.records ?: emptyList() } catch (e: Exception) { emptyList() }
     val recordsByPath = serverRecords.filter { !it.videoPath.isNullOrEmpty() }.associateBy { it.videoPath!! }
-
     return localFiles.map { file ->
-        val record = recordsByPath[file.absolutePath]
-
         val jsonFile = File(file.parent, file.nameWithoutExtension + ".json")
         val timestamps = mutableListOf<Long>()
-        if (jsonFile.exists()) {
-            try {
-                val jsonString = jsonFile.readText()
-                val jsonArray = JSONArray(jsonString)
-                for (i in 0 until jsonArray.length()) {
-                    timestamps.add(jsonArray.getLong(i))
-                }
-            } catch (e: Exception) { e.printStackTrace() }
-        }
-
-        LocalVideoRecord(file, record, timestamps)
+        if (jsonFile.exists()) { runCatching { JSONArray(jsonFile.readText()).let { arr -> for (i in 0 until arr.length()) timestamps.add(arr.getLong(i)) } } }
+        LocalVideoRecord(file, recordsByPath[file.absolutePath], timestamps)
     }
 }
-
-@Composable
-fun LockScreenOrientation(orientation: Int) {
+@Composable fun LockScreenOrientation(orientation: Int) {
     val context = LocalContext.current
     DisposableEffect(context) {
         val activity = context.findActivity() ?: return@DisposableEffect onDispose {}
-        val original = activity.requestedOrientation
-        if (original != orientation) activity.requestedOrientation = orientation
+        val original = activity.requestedOrientation; if (original != orientation) activity.requestedOrientation = orientation
         onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 }
-
-@Composable
-fun KeepScreenOn() {
+@Composable fun KeepScreenOn() {
     val context = LocalContext.current
     DisposableEffect(Unit) {
         val activity = context.findActivity() ?: return@DisposableEffect onDispose {}
@@ -466,9 +510,4 @@ fun KeepScreenOn() {
         onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
-
-fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
+fun Context.findActivity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.findActivity(); else -> null }

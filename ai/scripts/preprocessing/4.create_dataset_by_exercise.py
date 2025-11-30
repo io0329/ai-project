@@ -6,15 +6,11 @@ from scipy.interpolate import interp1d
 from tqdm import tqdm
 
 # --- 설정 ---
-# 1. 분할된 '운동 1회' JSON 파일들이 들어있는 폴더
 REPS_JSON_DIRECTORY = "../../data/features"
-
-# 2. 최종 데이터셋(.npy)을 저장할 폴더
 OUTPUT_DIRECTORY = "../../data/processed"
 
-# 3. 데이터 처리 설정
+# ⭐️ [복구] 30 -> 20 (성공했던 프레임 수)
 TARGET_LENGTH = 20
-
 
 # --- 정규화 함수 ---
 def normalize_pose_landmarks(landmarks_input):
@@ -22,7 +18,6 @@ def normalize_pose_landmarks(landmarks_input):
     landmarks = np.array(landmarks_input)
     if landmarks.shape[0] == 0: return np.array([])
 
-    # MediaPipe 33개 랜드마크 기준 인덱스
     left_hip_idx, right_hip_idx = 23, 24
     left_shoulder_idx, right_shoulder_idx = 11, 12
 
@@ -39,7 +34,6 @@ def normalize_pose_landmarks(landmarks_input):
 
     normalized_landmarks = (landmarks - hip_center) / shoulder_dist
     return normalized_landmarks
-
 
 def create_final_datasets(reps_folder, output_folder):
     os.makedirs(output_folder, exist_ok=True)
@@ -66,27 +60,21 @@ def create_final_datasets(reps_folder, output_folder):
         original_len = len(rep_landmarks_list)
         if original_len <= 1: continue
 
-        # --- 데이터 전처리 파이프라인 ---
-        # 1. 딕셔너리에서 x, y 좌표만 추출하여 NumPy 배열로 변환
+        # --- 데이터 전처리 ---
         processed_frames = []
         for frame in rep_landmarks_list:
-            if not frame or len(frame) < 25:  # 데이터가 없거나 랜드마크 수가 부족한 경우
+            if not frame or len(frame) < 25:
                 processed_frames.append(np.zeros((33, 2)))
             else:
-                # MediaPipe의 33개 랜드마크 순서와 JSON의 이름이 다를 수 있으므로,
-                # 여기서는 JSON에 있는 모든 키포인트의 x, y를 순서대로 사용합니다.
-                # (주의: 만약 키포인트 개수가 33개가 아니라면 모델 구조도 변경 필요)
                 frame_xy = np.array([[lm['x'], lm['y']] for lm in frame])
-                # 만약 키포인트 개수가 33개가 아니라면 아래 라인 활성화
-                # if frame_xy.shape[0] != 33: frame_xy = np.zeros((33, 2))
                 processed_frames.append(frame_xy)
 
         rep_xy_values = np.array(processed_frames)
 
-        # 2. 크기 정규화
+        # 크기 정규화
         normalized_size_rep = np.array([normalize_pose_landmarks(frame) for frame in rep_xy_values])
 
-        # 3. 길이 표준화 (보간법)
+        # 길이 표준화 (보간법)
         rep_flat = normalized_size_rep.reshape(original_len, -1)
         original_x = np.linspace(0, 1, original_len)
         target_x = np.linspace(0, 1, TARGET_LENGTH)
@@ -97,29 +85,25 @@ def create_final_datasets(reps_folder, output_folder):
         conditions = data.get("conditions", [])
         label = [0 if c.get("value", True) else 1 for c in conditions]
 
-        # 4. 그룹에 맞는 데이터 추가
         data_by_exercise[exercise_name]['X'].append(final_rep)
         data_by_exercise[exercise_name]['y'].append(label)
 
-    # --- 파일 저장 로직 ---
+    # --- 저장 ---
     print("\n" + "=" * 50)
-    print("✅ 그룹화된 데이터를 운동별 .npy 파일로 저장합니다.")
+    print("✅ 데이터 생성 완료 (20프레임, 2D)")
     for exercise_name, datasets in data_by_exercise.items():
         if not datasets['X']: continue
         X_train = np.array(datasets['X'])
         y_train = np.array(datasets['y'])
 
-        safe_exercise_name = exercise_name.replace(' ', '_').replace('-', '_')
+        safe_exercise_name = exercise_name
         output_path_x = os.path.join(output_folder, f"{safe_exercise_name}_X.npy")
         output_path_y = os.path.join(output_folder, f"{safe_exercise_name}_Y.npy")
 
         np.save(output_path_x, X_train);
         np.save(output_path_y, y_train)
-        print(f"  - {exercise_name}:")
-        print(f"    - X 데이터: {X_train.shape} -> {output_path_x}")
-        print(f"    - y 데이터: {y_train.shape} -> {output_path_y}")
+        print(f"  - {exercise_name}: {X_train.shape}")
     print("=" * 50)
-
 
 if __name__ == '__main__':
     create_final_datasets(REPS_JSON_DIRECTORY, OUTPUT_DIRECTORY)

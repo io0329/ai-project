@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import android.view.Surface
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -14,6 +13,7 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -54,6 +54,7 @@ interface CameraHandle {
 fun CameraSurface(
     exerciseName: String,
     shouldRecord: Boolean = true,
+    outputFile: File? = null,
     onResult: (PoseFeedback, Boolean, String?) -> Unit,
     onProvideHandle: (CameraHandle) -> Unit,
     onRecordingStarted: (File?) -> Unit
@@ -82,7 +83,6 @@ fun CameraSurface(
         }
     }
 
-    // 비율 설정 (16:9)
     val resolutionSelector = remember {
         ResolutionSelector.Builder()
             .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
@@ -96,11 +96,11 @@ fun CameraSurface(
             .build().apply { setAnalyzer(analysisExecutor, cameraAnalyzer) }
     }
 
+    // shouldRecord가 바뀔 때마다 recorder와 videoCapture가 새로 생성됩니다.
     val recorder = remember(shouldRecord) {
         if (shouldRecord)
             Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.FHD,
-                    FallbackStrategy.lowerQualityThan(Quality.FHD)))
+                .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityThan(Quality.FHD)))
                 .build()
         else null
     }
@@ -108,12 +108,13 @@ fun CameraSurface(
         if (shouldRecord && recorder != null) VideoCapture.withOutput(recorder) else null
     }
 
-    val handle = remember {
+    // ⭐️ [핵심 수정] videoCapture나 outputFile이 바뀌면 handle 객체를 새로 생성해야 합니다.
+    // 그래야 handle 내부에서 'null'이 아닌 '진짜 객체'를 참조할 수 있습니다.
+    val handle = remember(videoCapture, outputFile) {
         object : CameraHandle {
             override fun start() {
                 val provider = cameraProvider ?: cameraProviderFuture.get().also { cameraProvider = it }
 
-                // 회전 로직 (기존과 동일하게 유지 - 스켈레톤 기울어짐 방지)
                 val previewRotation = Surface.ROTATION_90
                 val analysisRotation = Surface.ROTATION_0
 
@@ -128,6 +129,7 @@ fun CameraSurface(
 
                 val selector = CameraSelector.DEFAULT_FRONT_CAMERA
 
+                // videoCapture가 null이 아니면 useCases에 추가
                 val useCases = mutableListOf<UseCase>(preview, imageAnalysis)
                 videoCapture?.let { useCases.add(it) }
 
@@ -138,21 +140,40 @@ fun CameraSurface(
                     Log.e("CameraSurface", "Binding failed", e)
                 }
 
+                // shouldRecord가 true이고 videoCapture가 있으면 녹화 시작
                 if (shouldRecord && recording == null && videoCapture != null) {
-                    val (outFile, opts) = MediaRepository.prepareCameraXFileOutput(context, exerciseName)
-                    onRecordingStartedRef(outFile)
+                    val opts = if (outputFile != null) {
+                        onRecordingStartedRef(outputFile)
+                        FileOutputOptions.Builder(outputFile).build()
+                    } else {
+                        val (outFile, autoOpts) = MediaRepository.prepareCameraXFileOutput(context, exerciseName)
+                        onRecordingStartedRef(outFile)
+                        autoOpts
+                    }
 
-                    recording = videoCapture.output
-                        .prepareRecording(context, opts)
-                        .start(ContextCompat.getMainExecutor(context)) { ev ->
-                            if (ev is VideoRecordEvent.Finalize) recording = null
-                        }
+                    try {
+                        recording = videoCapture.output
+                            .prepareRecording(context, opts)
+                            .start(ContextCompat.getMainExecutor(context)) { ev ->
+                                if (ev is VideoRecordEvent.Finalize) {
+                                    if (ev.hasError()) {
+                                        Log.e("CameraSurface", "Video capture failed: ${ev.error}")
+                                    }
+                                    recording = null
+                                }
+                            }
+                        Log.d("CameraSurface", "Recording started successfully")
+                    } catch (e: Exception) {
+                        Log.e("CameraSurface", "Failed to start recording", e)
+                    }
                 }
             }
 
             override fun stopRecording() {
-                recording?.stop(); recording = null
+                recording?.stop()
+                recording = null
             }
+
             override fun release() {
                 stopRecording()
                 cameraProvider?.unbindAll()
@@ -161,8 +182,15 @@ fun CameraSurface(
         }
     }
 
-    LaunchedEffect(Unit) { onProvideHandle(handle); handle.start() }
-    DisposableEffect(Unit) { onDispose { handle.release() } }
+    // ⭐️ handle이 새로 만들어졌거나(videoCapture 변경됨), 녹화 명령이 오면 start() 호출
+    LaunchedEffect(handle, shouldRecord) {
+        onProvideHandle(handle)
+        handle.start()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { handle.release() }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
@@ -173,8 +201,6 @@ fun CameraSurface(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    // ⭐️ [수정됨] FIT_CENTER 사용
-                    // 화면을 꽉 채우려다 잘리는 것을 방지하고, 전체 영상을 보여줍니다.
                     scaleType = PreviewView.ScaleType.FIT_CENTER
                 }
             }

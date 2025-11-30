@@ -32,7 +32,9 @@ fun CompetitionPanel(
     feedback: PoseFeedback,
     loadUri: Uri?,
     rivalTimestamps: List<Long> = emptyList(),
-    rivalTotalCount: Int = 0
+    rivalTotalCount: Int = 0,
+    // ⭐️ [추가] 외부에서 재생/정지를 제어하기 위한 변수 (기본값 true)
+    shouldPlay: Boolean = true
 ) {
     val context = LocalContext.current
 
@@ -57,16 +59,34 @@ fun CompetitionPanel(
             ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(it))
                 prepare()
-                playWhenReady = true
+                // ⭐️ [수정] 생성 시 바로 재생하지 않고 shouldPlay 값을 따름
+                playWhenReady = shouldPlay
                 repeatMode = Player.REPEAT_MODE_OFF
             }
         }
     }
 
-    var rivalCurrentCount by remember { mutableIntStateOf(0) }
-    var diffCount by remember { mutableIntStateOf(0) }
+    // ⭐️ [추가] shouldPlay 상태가 바뀌면 플레이어 재생/일시정지 제어
+    LaunchedEffect(shouldPlay, exoPlayer) {
+        exoPlayer?.let { player ->
+            if (shouldPlay) {
+                // 이미 끝난 게 아니라면 재생
+                if (player.playbackState != Player.STATE_ENDED) {
+                    player.play()
+                }
+            } else {
+                player.pause()
+            }
+        }
+    }
 
-    // ⭐️ [추가 1] 라이벌 영상 종료 여부 상태
+    // 라이벌의 현재 카운트 (영상 재생 위치에 따라 변화)
+    var rivalCurrentCount by remember { mutableIntStateOf(0) }
+
+    // ⭐️ [수정 핵심] diffCount를 실시간 계산 변수로 유지
+    val diffCount = feedback.repCount - rivalCurrentCount
+
+    // 라이벌 영상 종료 여부 상태
     var isRivalEnded by remember { mutableStateOf(false) }
 
     // 기록이 있을 때 비교 로직 + 영상 종료 체크
@@ -74,7 +94,7 @@ fun CompetitionPanel(
         LaunchedEffect(exoPlayer) {
             while (true) {
                 exoPlayer?.let { player ->
-                    // ⭐️ [추가 2] 영상이 끝났는지 확인
+                    // 영상이 끝났는지 확인
                     if (player.playbackState == Player.STATE_ENDED) {
                         isRivalEnded = true
                     } else {
@@ -89,14 +109,13 @@ fun CompetitionPanel(
                             val progress = currentPos.toFloat() / player.duration.toFloat()
                             rivalCurrentCount = (progress * rivalTotalCount).toInt()
                         }
-                        diffCount = feedback.repCount - rivalCurrentCount
                     }
                 }
                 delay(100)
             }
         }
     } else {
-        // 기록이 없어도 영상 종료는 체크해야 함 (단순 재생 모드)
+        // 기록이 없어도 영상 종료는 체크 (단순 재생 모드)
         LaunchedEffect(exoPlayer) {
             while (true) {
                 exoPlayer?.let { player ->
@@ -152,7 +171,7 @@ fun CompetitionPanel(
                 }
             }
         } else {
-            // --- [기존] 배틀 상태 메시지 ---
+            // --- 배틀 상태 메시지 ---
             val statusColor = if (diffCount >= 0) Color(0xFF4CAF50) else Color(0xFFF44336)
             val statusText = when {
                 diffCount >= 2 -> "압도적입니다! 🔥 (+${diffCount})"
@@ -179,7 +198,7 @@ fun CompetitionPanel(
 
             Spacer(Modifier.height(12.dp))
 
-            // --- [기존] 게이지 바 ---
+            // --- 게이지 바 ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -257,8 +276,7 @@ fun CompetitionPanel(
 
         Spacer(Modifier.height(8.dp))
 
-        // --- 영상 영역 (수정됨) ---
-        // ⭐️ [추가 3] Box로 감싸서 오버레이 UI(종료 메시지)를 띄울 수 있게 변경
+        // --- 영상 영역 ---
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -280,12 +298,12 @@ fun CompetitionPanel(
                     }
                 )
 
-                // ⭐️ [추가 4] 라이벌 운동 종료 시 반투명 오버레이 표시
+                // 라이벌 운동 종료 시 반투명 오버레이 표시
                 if (isRivalEnded) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.7f)), // 약간 더 어둡게
+                            .background(Color.Black.copy(alpha = 0.7f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {

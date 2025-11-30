@@ -10,7 +10,6 @@ class SymmetricalExtensionCounter(
 ) : RepCounter() {
 
     override fun analyze(pose: Pose): List<Pose>? {
-        // ⭐️ 3초 대기 로직 적용
         if (!isReadyToCount(pose)) {
             stateTransitionCounter = 0
             return null
@@ -23,10 +22,7 @@ class SymmetricalExtensionCounter(
         val pR2 = pose.getPoseLandmark(r2)
         val pR3 = pose.getPoseLandmark(r3)
 
-        val leftVisible = allLandmarksVisible(pL1, pL2, pL3)
-        val rightVisible = allLandmarksVisible(pR1, pR2, pR3)
-
-        if (!leftVisible || !rightVisible) {
+        if (!allLandmarksVisible(pL1, pL2, pL3) || !allLandmarksVisible(pR1, pR2, pR3)) {
             stateTransitionCounter = 0
             return null
         }
@@ -35,32 +31,42 @@ class SymmetricalExtensionCounter(
         val rightAngle = AngleUtils.getAngle(pR1!!, pR2!!, pR3!!)
         val angle = (leftAngle + rightAngle) / 2
 
-        var frameResult: List<Pose>? = null
+        var finishedRepFrames: List<Pose>? = null
 
         when (state) {
             RepState.START -> {
+                // 펴는 동작 (각도가 커짐)
                 if (angle > midAngle) {
                     stateTransitionCounter++
                     if (stateTransitionCounter >= REQUIRED_CONSECUTIVE_FRAMES) {
-                        frameResult = manageFrameBuffer(pose, RepState.MID)
+                        manageFrameBuffer(pose, RepState.MID)
                         stateTransitionCounter = 0
                     }
-                } else { stateTransitionCounter = 0 }
+                } else {
+                    stateTransitionCounter = 0
+                }
             }
             RepState.MID -> {
+                // 굽히는 동작 (각도가 작아짐) - 버퍼링 중
+                manageFrameBuffer(pose, RepState.MID)
+
                 if (angle < startAngle) {
                     stateTransitionCounter++
                     if (stateTransitionCounter >= REQUIRED_CONSECUTIVE_FRAMES) {
-                        frameResult = manageFrameBuffer(pose, RepState.START)
+                        // MID -> START (운동 완료)
+                        finishedRepFrames = manageFrameBuffer(pose, RepState.START)
                         stateTransitionCounter = 0
                     }
-                } else { stateTransitionCounter = 0 }
+                } else {
+                    stateTransitionCounter = 0
+                }
             }
             RepState.UNKNOWN -> {
                 state = if (angle < startAngle) RepState.START else if (angle > midAngle) RepState.MID else RepState.UNKNOWN
                 stateTransitionCounter = 0
             }
         }
-        return frameResult
+
+        return finishedRepFrames
     }
 }

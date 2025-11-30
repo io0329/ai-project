@@ -167,9 +167,9 @@ class PoseClassifier(
             }
             "스탠딩 니업" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.8f) correctConditions++ else feedback.add("시선을 정면을 봐주세요.")
-                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("허리가 꺾이지 않게 척추를 중립하세요.")
+                if (output.getOrNull(1) ?: 0f >= 0.8f) correctConditions++ else feedback.add("허리가 꺾이지 않게 척추를 중립하세요.")
                 if (output.getOrNull(2) ?: 0f >= 0.0f) correctConditions++ else feedback.add("무릎을 올려주세요.")
-                if (output.getOrNull(3) ?: 0f >= 0.5f) correctConditions++ else feedback.add("다리의 긴장을 유지하세요.")
+                if (output.getOrNull(3) ?: 0f >= 0.1f) correctConditions++ else feedback.add("다리의 긴장을 유지하세요.")
             }
             "굿모닝" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎 구부린채 고정.")
@@ -177,11 +177,11 @@ class PoseClassifier(
                 if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
             }
             "니푸쉬업" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("이완시 팔꿈치 90도.")
+                if (output.getOrNull(0) ?: 0f >= 0.97f) correctConditions++ else feedback.add("척추의 중립.")
+                if (output.getOrNull(1) ?: 0f >= 0.97f) correctConditions++ else feedback.add("이완시 팔꿈치 90도.")
                 if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("가슴의 충분한 이동")
                 if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("손의 위치 가슴 중앙 여부.")
-                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("고개 젖힘/숙임 여부.")
+                if (output.getOrNull(4) ?: 0f >= 0.97f) correctConditions++ else feedback.add("고개 젖힘/숙임 여부.")
             }
             "라잉 레그 레이즈" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.5f) correctConditions++ else feedback.add("허리 지면 고정.")
@@ -202,11 +202,11 @@ class PoseClassifier(
                 if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("상체의 과조한 숙임/젖힘 여부")
             }
             "스탠딩 사이드 크런치" -> {
-                if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("척추의 중립.")
-                if (output.getOrNull(1) ?: 0f >= 0.3f) correctConditions++ else feedback.add("시선 정면 유지.")
-                if (output.getOrNull(2) ?: 0f >= 0.3f) correctConditions++ else feedback.add("수축시 무릎과 팔꿈치가 충분히 가까움")
-                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎이 몸통 측면에서 올라오는지 여부.")
-                if (output.getOrNull(4) ?: 0f >= 0.3f) correctConditions++ else feedback.add("양 손이 머리 뒤에 위치")
+                if (output.getOrNull(0) ?: 0f >= 0.1f) correctConditions++ else feedback.add("척추 중립 유지 필요")
+                if (output.getOrNull(1) ?: 0f >= 0.9f) correctConditions++ else feedback.add("시선 정면 유지 필요")
+                if (output.getOrNull(2) ?: 0f >= 0.015f) correctConditions++ else feedback.add("무릎과 팔꿈치를 좀 더 가까이")
+                if (output.getOrNull(3) ?: 0f >= 0.3f) correctConditions++ else feedback.add("무릎이 측면에서 올바르게 올라와야함")
+                if (output.getOrNull(4) ?: 0f >= 0.90f) correctConditions++ else feedback.add("양 손이 머리 뒤에 위치")
             }
             "스텝 백워드 다이나믹 런지" -> {
                 if (output.getOrNull(0) ?: 0f >= 0.3f) correctConditions++ else feedback.add("앞다리 무릎 각도 90도.")
